@@ -5,10 +5,14 @@ An outpatient Eye EMR with six role consoles sharing one patient and visit recor
 **Status:**
 - **Step 1 (platform):** gate verified live (4 Dec 2026). Login, roles, RBAC, audit log, migrations, seed and health check.
 - **Step 2 (front office):** registration with UHID and duplicate warning, idempotent OPD visit, live queue board, visit Overview.
-- **Step 3 (optometrist), in progress:**
-  - Backend complete (3A).
-  - UI part 1 (3B): shared clinical frame (banner with allergy chip, stage bar with auto-save indicator, section list), worklist, and the complaints, history and allergy cards with keyboard type-ahead.
-  - Vision, Glass Rx, IOP and send-to-doctor UI come next (3C).
+- **Step 3 (optometrist):** complete.
+  - Worklist and the shared clinical frame (banner with allergy chip, stage bar with auto-save indicator).
+  - Complaints, history and allergy, using keyboard type-ahead.
+  - Vision with quick-pick.
+  - Glass Rx with Near AUTO and override, ±0.25 arrow keys, Tab RE → LE.
+  - IOP with corrected AUTO.
+  - Auto-save with optimistic locking and offline retry.
+  - Complete & send to Doctor.
 - Doctor, counselor, billing and admin consoles still show their placeholder (Steps 4–7).
 
 | | |

@@ -452,6 +452,7 @@ Check-ins happen at ~1:05 and ~2:50.
 |---|---|---|
 | 0 | ✅ Complete | `PLAN.md` pushed (commit `57b848a`). |
 | 1 | ✅ **Complete, verified live 4 Dec 2026** | Frontend https://eye-emr.vercel.app · API https://eye-emr.onrender.com/health (`db: ok`). Neon migrated and seeded; all 7 seeded users log in and land on their own console; cross-role console calls return 403; CORS allows only the Vercel origin; `/api` responses carry `Cache-Control: no-store`. Auto-deploy on push: Vercel (frontend) + Render (API, migrates on start). 76 server tests green. Shared clinical frame deferred to Step 3 (see cut log). |
+| 3 | ✅ **Optometrist console complete**, evaluator steps 3–8 passed locally in Chrome (3 consecutive runs, 33 checks each); verify on the live URL after deploy | Step 6: Near AUTO Plano/−0.50×180 and +3.50/−0.75×90 (cyan). Step 7: corrected IOP 16.0/24.0; Sph +35 flagged and saved. Step 8: hard refresh loses nothing, Complete & send → DOCTOR on the queue board. Also verified: 8 Rx fields typed fast → 1 PUT; slow network → max 1 request in flight and the intermediate value skipped; offline → "Offline – will retry" then saved; a second tab's save → "Changed elsewhere — reload". |
 | 3B | ✅ Frame + complaints/history/allergy UI tested locally in Chrome | Evaluator steps 3–5 in the browser: type-ahead order, ↓ + Enter, duration `6` + `m`, site RE (blue), duplicate blocked, Headache row without site, Moxifloxacin → red banner chip. Offline write shows "Offline – will retry" and saves on reconnect; hard refresh keeps everything. Vision, Glass Rx, IOP and send-to-doctor UI are Step 3C. |
 | 3A | ✅ Backend built and tested locally (UI is Step 3B) | Evaluator steps 3–8 via the API: type-ahead order, start date, duplicate 409, Headache without site, allergy, Near AUTO, Sph +35 flagged, corrected IOP 16.0/24.0, persistence, send → DOCTOR, second send 409. 140 server tests green. Sign-lock enforced in the service and by a DB trigger (verified with the service check disabled). |
 | 2 | ✅ Built and tested locally; verify on the live URL after deploy | Evaluator steps 1–2 done by hand in Chrome against local Postgres: Ajay → `UH000001`, age 58; second visit create returns the same visit (`created:false`); Ajay in OPTOM on a board that refreshes every 5 s; Overview journey shows Registration + Optometrist with time and user. 105 server tests green (incl. 5 parallel visit creates → one row). Migration `002` runs on Render start. |
@@ -671,12 +672,41 @@ Live checklist (from the brief):
   - `/visits/:id/optometry` is the workup.
   - On the queue board, an optometrist's OPTOM cards open the workup; every other card opens the Overview.
 
+## Step 3C decisions (optometrist UI, part 2)
+
+- **`useAutoSave`** (vision, Glass Rx). No Save buttons on clinical screens.
+  - **Timing:** saves ~800 ms after the last change, with **one request in flight**. Edits made meanwhile are sent next, using the newest value (intermediate values are skipped).
+  - **Versions:** each save sends the version from the last server reply.
+    - `409 STALE_VERSION` → "Changed elsewhere — reload". Saving stops, and a Reload button re-mounts the card from the server, so nobody's work is silently overwritten.
+    - Network error → "Offline – will retry", with backoff of 1, 2, 4, 8, then every 15 s, always sending the newest value.
+    - Any other error → "Not saved: …"; the next edit tries again.
+  - **Safety nets:** a `beforeunload` warning while unsaved, and a flush on unmount. Display-only reformatting (`2` → `+2.00`) does not trigger a save.
+- **Save indicator:** one per screen, combining every source. Precedence: conflict > not saved > offline > saving > saved.
+- **Vision:** a 4 × 4 grid (Distance/Near × RE/LE × Unaided/Pinhole/With glasses/BCVA).
+  - Values are typed (normalised to upper case) or quick-picked from the panel for the focused cell. The lists come from `@shared/clinical.js`, the same ones the server validates.
+  - An unrecognised value is shown red and left out of the save.
+  - Tab order is Distance RE → Distance LE → Near RE → Near LE.
+- **Glass Rx:** two eye panels (RE blue, LE orange).
+  - **Tab moves RE → LE** for the same field, then on to the next field: Sph → Cyl → Axis → Add.
+  - ↑/↓ steps 0.25 D (Shift: 1.00 D); Axis steps 1° (Shift: 10°). Stepping uses integer hundredths, so there is no float drift.
+  - **Near AUTO** (cyan #0EA5E9 on #CFFAFE) is `nearRx` from `@shared`, live while typing. "Override Near" switches that eye to manual (tag MANUAL); "Use AUTO Near" switches it back.
+  - **Out-of-range** values get an amber outline and a "saved, please check" flag. Only text that isn't a number is held back.
+- **IOP:** a list of timed rows.
+  - The new row has method (NCT/GAT/iCare/Schiotz/Digital), RE, LE and CCT per eye.
+  - The Corrected RE/LE columns are AUTO (`correctedIop` from `@shared`) and preview live.
+  - **Add** (or Enter) saves the row. That button adds a record; it is not a Save button.
+- **Complete & send to Doctor:**
+  - First saves everything pending. If anything can't be saved (offline, conflict, invalid value), the patient is **not** sent.
+  - Then calls `send-to-doctor`. On success the stage bar moves to Doctor and the patient appears in DOCTOR on the queue board. A second click (or another tab) gets `STAGE_CHANGED` and just shows the current state.
+
 ## Cut log (filled in during the build)
 
 | Time | Step | What was cut / deferred | Why |
 |---|---|---|---|
 | Step 1 | 1 | Shared clinical frame (patient banner + alert chips, stage bar + save indicator, section list) deferred to Step 3. Step 1 ships the app bar + role nav only. | The frame needs patient and visit data that only exist from Step 2/3. Building it empty would be untestable. |
 | Step 2 | 2 | Overview per-stage cards show time, owner and time-in-stage only; the per-stage clinical summary (findings, diagnosis, booking, bill) is added by Steps 3–6 as that data exists. `alerts` is an empty list until the allergy banner in Step 3. | No clinical data exists yet. |
+| Step 3C | 3 | IOP rows can't be edited or deleted (add-only); no "Copy RE → LE", no Auto-ref/PGP/retinoscopy tabs; vision has no "With CL" row. | Not in the Step 3 build list (Screen 5 SKIP box); add-only IOP matches the timed-reading model. |
+| Step 3C | 3 | Near AUTO is not flagged when the computed value is out of range (e.g. Sph +35 + Add 2 = +37); the distance value that causes it is. | §7 flags input values; flagging the derived value would double-report. |
 | Step 3B | 3 | On a SIGNED visit the UI makes history and allergy read-only too, although the API still allows them (they are patient-level). | Simplest correct-looking UI; editing allergy after signing belongs in the doctor/front-office flow later. |
 | Step 3B | 3 | Client bundle is one 528 kB chunk (157 kB gzipped); Vite warns about size. No code-splitting yet. | Not a correctness issue; revisit in Step 8 if load time matters. |
 | Step 3A | 3 | No endpoint to delete or edit an IOP row (only add); no "+ Add 'xyz' as new" for complaints (needs the master-add permission, Step 7). | Not in the Step 3 brief's endpoint list; the evaluator doesn't use them. |

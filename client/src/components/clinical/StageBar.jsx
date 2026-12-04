@@ -11,10 +11,12 @@ const STEPS = [
 const ORDER = ['OPTOM', 'DOCTOR', 'COUNSELOR', 'BILLING', 'DONE'];
 
 export function SaveIndicator({ readOnly }) {
-  const { pending, offline, lastSavedAt } = useSave();
+  const { pending, offline, conflict, error, lastSavedAt } = useSave();
   if (readOnly) return <span className="save-indicator muted">Signed · read-only</span>;
+  if (conflict) return <span className="save-indicator save-bad" role="alert">Changed elsewhere — reload</span>;
+  if (error) return <span className="save-indicator save-bad" role="alert">Not saved: {error}</span>;
   if (offline) return <span className="save-indicator save-offline" role="status">Offline – will retry</span>;
-  if (pending > 0) return <span className="save-indicator muted" role="status">Saving…</span>;
+  if (pending) return <span className="save-indicator muted" role="status">Saving…</span>;
   if (lastSavedAt) {
     return (
       <span className="save-indicator save-ok" role="status">

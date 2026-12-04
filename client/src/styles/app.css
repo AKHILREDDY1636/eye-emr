@@ -246,3 +246,44 @@ label.radio input { min-height: auto; width: 18px; height: 18px; }
 .worklist .wait { font-weight: 600; }
 .worklist .wait-long { color: var(--allergy); }
 .typeahead .duration-input { width: 60px; flex: none; padding: 0 0.25rem; }
+
+/* ---- Step 3C: vision, Glass Rx, IOP ---- */
+.save-bad { color: var(--allergy); background: var(--allergy-bg); padding: 0.2rem 0.6rem; border-radius: 999px; font-weight: 600; }
+.send-wrap { display: inline-flex; align-items: center; gap: 0.5rem; }
+.conflict { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+
+.grid-table { border-collapse: collapse; width: 100%; }
+.grid-table th, .grid-table td { padding: 0.3rem 0.35rem; text-align: left; }
+.grid-table thead th { background: var(--primary); color: #fff; font-size: 0.85rem; font-weight: 700; }
+.grid-table thead th:first-child { border-top-left-radius: 8px; }
+.grid-table thead th:last-child { border-top-right-radius: 8px; }
+.grid-table thead th.th-re { background: var(--re); }
+.grid-table thead th.th-le { background: var(--le); }
+.grid-table tbody th { font-weight: 600; white-space: nowrap; }
+.grid-table tbody tr + tr { border-top: 1px solid var(--border); }
+.grid-table input, .grid-table select { width: 100%; min-height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 0.5rem; font: inherit; background: #fff; }
+.grid-table input:focus { border-color: var(--primary); outline: 2px solid #c7c4fb; }
+input.invalid { border-color: var(--allergy) !important; background: var(--allergy-bg) !important; }
+input.flagged { border-color: #d97706 !important; background: #fff7e6 !important; }
+
+.vision-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 1rem; align-items: start; }
+.quick-pick { background: var(--bg); border-radius: var(--radius); padding: 0.75rem; }
+.quick-pick p { margin: 0 0 0.5rem; }
+.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; }
+.quick-grid button { min-height: 36px; border: 1px solid var(--border); background: #fff; border-radius: 8px; font: inherit; cursor: pointer; }
+.quick-grid button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.rx-eyes { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.rx-eye h3 { margin: 0 0 0.4rem; font-size: 0.9rem; }
+.rx-eye h3.th-re { color: var(--re); }
+.rx-eye h3.th-le { color: var(--le); }
+.rx-eye .btn { margin-top: 0.5rem; }
+.near-row th, .near-row td { background: #f2fdff; }
+.auto-value { display: inline-flex; align-items: center; min-height: 36px; min-width: 64px; padding: 0 0.5rem; border-radius: 8px; color: #0369a1; background: var(--accent-bg); font-weight: 600; }
+.tag-auto { display: inline-block; font-size: 0.65rem; font-weight: 800; padding: 0.05rem 0.3rem; border-radius: 4px; color: #fff; background: var(--accent); vertical-align: middle; }
+.tag-manual { display: inline-block; font-size: 0.65rem; font-weight: 800; padding: 0.05rem 0.3rem; border-radius: 4px; color: #fff; background: #64748b; vertical-align: middle; }
+.flag-list { list-style: none; margin: 0.5rem 0 0; padding: 0; color: #9a5b00; font-size: 0.85rem; }
+.flag-text { color: #9a5b00; }
+.iop-table td { white-space: nowrap; }
+.iop-new td { background: #fafbff; }
+.iop-table input { max-width: 90px; }
