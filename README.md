@@ -6,8 +6,8 @@ An outpatient Eye EMR with six role consoles sharing one patient and visit recor
 
 | | |
 |---|---|
-| Live frontend | _not deployed yet_ |
-| Live API | _not deployed yet_ |
+| Live frontend | Vercel (`client/`), URL to be added |
+| Live API | https://eye-emr.onrender.com (`/health`) |
 
 ---
 
@@ -112,7 +112,7 @@ The integration tests run migrations and the real seed file against a real Postg
 
 | Variable | Notes |
 |---|---|
-| `VITE_API_URL` | API origin, e.g. `https://eye-emr-api.onrender.com`. Empty locally (Vite proxy). **Public: compiled into the bundle, so never put secrets here.** |
+| `VITE_API_URL` | API origin. Production value `https://eye-emr.onrender.com` is committed in `client/.env.production` (a host env var overrides it). Empty locally (Vite proxy). **Public: compiled into the bundle, so never put secrets here.** |
 | `DEV_API_PROXY_TARGET` | Dev only. Where Vite proxies `/api`; default `http://localhost:4000`. |
 
 ---
@@ -123,7 +123,12 @@ The integration tests run migrations and the real seed file against a real Postg
 1. Create a project.
 2. Copy the **pooled** connection string (with `sslmode=require`).
 
-**API and frontend: Render, using the blueprint in `render.yaml`.**
+**Frontend: Vercel.**
+1. New Project → import this repo → **Root Directory `client`** (Vite is detected; `client/vercel.json` sets build, output and the SPA rewrite).
+2. No env vars are needed: `client/.env.production` already points at the API. A `VITE_API_URL` set in Vercel overrides it.
+3. Put the Vercel production URL in the API's `CORS_ORIGINS` on Render.
+
+**API (and an alternative static frontend): Render, using the blueprint in `render.yaml`.**
 1. Render → New → Blueprint → choose this repo. This creates `eye-emr-api` (web service) and `eye-emr-web` (static site).
 2. Set the variables marked `sync: false`:
    - `DATABASE_URL`: the Neon pooled URL.

@@ -4,6 +4,8 @@ coverage/
 .env
 .env.*
 !.env.example
+# Public, non-secret API URL for production builds (see the file header)
+!client/.env.production
 *.log
 .DS_Store
 .vscode/

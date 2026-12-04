@@ -38,7 +38,7 @@ services:
       - key: NODE_VERSION
         value: "20.19.6"
       - key: VITE_API_URL
-        sync: false # e.g. https://eye-emr-api.onrender.com
+        value: https://eye-emr.onrender.com # public API origin, not a secret
     routes:
       # Single-page app: every path serves index.html, React Router takes over.
       - type: rewrite
