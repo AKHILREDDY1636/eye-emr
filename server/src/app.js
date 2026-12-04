@@ -21,6 +21,9 @@ import { consolesRouter } from './modules/consoles/consoles.routes.js';
 import { patientsRouter } from './modules/patients/patients.routes.js';
 import { doctorsRouter } from './modules/users/doctors.routes.js';
 import { queueRouter, visitsRouter } from './modules/visits/visits.routes.js';
+import { optometryRouter } from './modules/optometry/optometry.routes.js';
+import { patientHistoryRouter } from './modules/patient-history/patient-history.routes.js';
+import { mastersRouter, settingsRouter } from './modules/masters/masters.routes.js';
 
 export function corsOptions(allowedOrigins) {
   const allowed = new Set(allowedOrigins);
@@ -56,9 +59,13 @@ export function createApp(config) {
   api.use(authenticate);
   api.use('/consoles', consolesRouter());
   api.use('/patients', patientsRouter());
+  api.use('/patients', patientHistoryRouter());
   api.use('/doctors', doctorsRouter());
   api.use('/visits', visitsRouter());
+  api.use('/visits', optometryRouter());
   api.use('/queue', queueRouter());
+  api.use('/masters', mastersRouter());
+  api.use('/settings', settingsRouter());
   app.use('/api', api);
 
   app.use(notFoundHandler);

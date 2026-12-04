@@ -26,7 +26,8 @@ const appSchema = dbSchema.extend({
 });
 
 const seedSchema = dbSchema.extend({
-  SEED_PASSWORD: z.string().min(8, 'SEED_PASSWORD must be at least 8 characters'),
+  // Optional: without it, users are left untouched and only masters/settings load.
+  SEED_PASSWORD: z.string().min(8, 'SEED_PASSWORD must be at least 8 characters').optional(),
   SEED_FILE: z.string().optional(),
   BCRYPT_COST: z.coerce.number().int().min(4).max(14).default(10),
 });

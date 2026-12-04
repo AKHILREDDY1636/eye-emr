@@ -189,6 +189,19 @@ Render's free instance sleeps when idle, so call `/health` before a demo.
 - **UHIDs:** a sequence-backed DB default (`UH000001`), which widens and never truncates.
 - **Every write:** one transaction and one `audit_log` row. Search terms, names and phone numbers never appear in URLs or logs.
 
+## How Step 3 rules are enforced
+
+- **Formulas:** `/shared` holds them (Near Rx, corrected IOP, start date, range flags). The server enforces them; the client imports the same files (`@shared`).
+- **Out-of-range values** are flagged and saved, never blocked.
+- **Signed visits are read-only twice over:** the service locks the visit `FOR SHARE` and refuses `SIGNED`, and a DB trigger rejects any write to the visit's clinical tables.
+- **Auto-saved records** (vision, Glass Rx) use optimistic locking with a `version` column.
+
+**After deploying Step 3A, load the new masters into Neon once.** This is safe to repeat and doesn't touch users or passwords:
+
+```bash
+cd server && DATABASE_URL='<neon pooled url>' npm run seed   # no SEED_PASSWORD → masters only
+```
+
 ## API so far
 
 | Method | Path | Access |
@@ -204,3 +217,10 @@ Render's free instance sleeps when idle, so call `/health` before a demo.
 | POST | `/api/visits` | FRONT_OFFICE. `{patientId, doctorId}` → `201 {visit, created:true}`, or `200 {visit, created:false}` if today's visit exists |
 | GET | `/api/queue` | all roles. Today's (IST) visits grouped by stage with waiting minutes |
 | GET | `/api/visits/:id/overview` | all roles except ADMIN. Patient, visit, journey (time + user per stage), alerts |
+| GET | `/api/visits/:id/workup` | OPTOMETRIST, DOCTOR, COUNSELOR, BILLING. Complaints, history, allergies, vision, Glass Rx (+ AUTO Near), IOP (+ corrected), flags, `editable` |
+| GET | `/api/masters/complaints?q=` · `/api/masters/salts?q=` · `/api/settings/history` | any role. Type-ahead (starts-with first), salts, history options |
+| POST / DELETE | `/api/visits/:id/complaints[/:cid]` | OPTOMETRIST. `{complaintId, eye?, durationN, durationUnit}`; eye required iff eye-related |
+| POST / DELETE | `/api/patients/:id/history[/:hid]` · `/api/patients/:id/allergies[/:aid]` | OPTOMETRIST. History `{type, text, relation?}`; allergy `{salt}` or `{nkda:true}` |
+| PUT | `/api/visits/:id/vision` · `/api/visits/:id/glass-rx` | OPTOMETRIST. Optimistic locking: send `version` (0 = new); stale → `409 STALE_VERSION` |
+| POST | `/api/visits/:id/iop` | OPTOMETRIST. `{method, reIop, leIop, reCct, leCct}` → corrected IOP + flags |
+| POST | `/api/visits/:id/send-to-doctor` | OPTOMETRIST. OPTOM → DOCTOR once; again → `409 STAGE_CHANGED` |

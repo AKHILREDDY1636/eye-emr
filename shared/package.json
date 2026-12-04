@@ -1,0 +1,6 @@
+{
+  "name": "eye-emr-shared",
+  "private": true,
+  "description": "Pure formulas used by BOTH server (authoritative) and client (live preview). No dependencies, no I/O.",
+  "type": "module"
+}

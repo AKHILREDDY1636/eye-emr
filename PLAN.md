@@ -7,7 +7,7 @@
 | Original plan | Now | Why |
 |---|---|---|
 | npm workspaces `apps/web`, `apps/api`, `packages/domain` | Two independent packages: **`client/`** and **`server/`**, each with its own lockfile | Requested layout. Each folder deploys on its own (Render `rootDir`) with no workspace tooling. |
-| Shared `packages/domain` for UI + server | Calculations live in **`server/src/domain/`** (authoritative). The client shows values returned by the API (e.g. the Glass Rx save returns AUTO Near). | Client and server are separate deployables, so neither can import the other's code. Any client-side preview copies the formula and is marked as a mirror. |
+| Shared `packages/domain` for UI + server | **`/shared`** at the repo root (since Step 3A): pure ES modules (`dates.js`, `clinical.js`) with their own `package.json` (`type: module`). The server imports them by relative path (`server/src/domain/*` re-exports them); the client imports `@shared/*` through a Vite alias plus `server.fs.allow`. The server's result is authoritative; the client only previews. | One copy of each formula, so the preview can never disagree with the server. Render's `buildFilter` includes `shared/**`, so a formula change redeploys the API. |
 | Express serves the built frontend (same origin, httpOnly cookie) | Frontend is a **separate Render static site**. The API has a **CORS allow-list** (`CORS_ORIGINS`). Auth is a **Bearer JWT** held in `sessionStorage`. | The frontend is deployed separately with CORS, as requested. Cross-site cookies are blocked by many browsers, so a Bearer header is the reliable option. |
 | React 18 / Express 4 | React 19 + Vite 8 + React Router 7; Express 5; zod 4 | Current majors with no known advisories (`npm audit` clean). Express 5 forwards async errors natively. |
 | `/api/health` | `GET /health` (outside `/api`) | Requested path. |
@@ -452,6 +452,7 @@ Check-ins happen at ~1:05 and ~2:50.
 |---|---|---|
 | 0 | ✅ Complete | `PLAN.md` pushed (commit `57b848a`). |
 | 1 | ✅ **Complete, verified live 4 Dec 2026** | Frontend https://eye-emr.vercel.app · API https://eye-emr.onrender.com/health (`db: ok`). Neon migrated and seeded; all 7 seeded users log in and land on their own console; cross-role console calls return 403; CORS allows only the Vercel origin; `/api` responses carry `Cache-Control: no-store`. Auto-deploy on push: Vercel (frontend) + Render (API, migrates on start). 76 server tests green. Shared clinical frame deferred to Step 3 (see cut log). |
+| 3A | ✅ Backend built and tested locally (UI is Step 3B) | Evaluator steps 3–8 via the API: type-ahead order, start date, duplicate 409, Headache without site, allergy, Near AUTO, Sph +35 flagged, corrected IOP 16.0/24.0, persistence, send → DOCTOR, second send 409. 140 server tests green. Sign-lock enforced in the service and by a DB trigger (verified with the service check disabled). |
 | 2 | ✅ Built and tested locally; verify on the live URL after deploy | Evaluator steps 1–2 done by hand in Chrome against local Postgres: Ajay → `UH000001`, age 58; second visit create returns the same visit (`created:false`); Ajay in OPTOM on a board that refreshes every 5 s; Overview journey shows Registration + Optometrist with time and user. 105 server tests green (incl. 5 parallel visit creates → one row). Migration `002` runs on Render start. |
 
 **Tests to have green by Step 8** (as listed in the brief):
@@ -618,11 +619,38 @@ Live checklist (from the brief):
 - **Overview access.** Every role except ADMIN (admin has no clinical access). A malformed visit id returns 404, not 500.
 - **Dates.** `pg` returns `DATE` as `'YYYY-MM-DD'` strings (type parser for OID 1082). "Today" is always `todayIST()` (Asia/Kolkata); Render runs in UTC.
 
+## Step 3A decisions (optometry backend)
+
+- **Formulas** (`/shared/clinical.js`, `/shared/dates.js`):
+  - Lens maths in integer hundredths of a dioptre, so there is no float drift and Plano is `0`, never `−0`.
+  - Corrected IOP is computed in tenths and rounded once.
+  - `startDate` is calendar subtraction, clamping month ends (31 Mar − 1 M = 28 Feb).
+  - Flags: `OUT_OF_RANGE` uses the §7 limits; `NOT_QUARTER_STEP` applies to Sph/Cyl/Add. Add has no range in the spec, so only its step is checked.
+  - Flags are returned with the saved record and never block a save. Hard bounds in zod only stop values the columns can't store.
+- **Complaint site:** required for eye-related complaints (RE/LE/BE/RE>LE/LE>RE/NA) → `422 EYE_REQUIRED`. Not allowed for others → `422 EYE_NOT_ALLOWED`. The same complaint twice in one visit (any eye) → `409 DUPLICATE`, backed by a partial unique index. Delete is soft and frees the slot.
+- **History and allergy** belong to the patient, not the visit: they carry forward and are not sign-locked.
+  - FAMILY requires a relation from the seed's `familyRelations`; other types must not have one. Duplicates (ignoring case and spaces) → 409.
+  - Allergy is `{salt}` or `{nkda:true}`. The patient row is locked `FOR UPDATE`, so NKDA and salts can't coexist even under concurrent requests; a conflict → `409 ALLERGY_CONFLICT`. The salt is free text (type-ahead from `/api/masters/salts`) because patients can be allergic to drugs that aren't in our master.
+- **Vision** is one JSON document per visit, `{distance|near: {unaided|pinhole|withGlasses|bcva: {re, le}}}`, restricted to the accepted VA lists in `/shared` (6/5…6/60, 5/60…1/60, CF, HM, PL, NPL; N5…N48).
+- **Optimistic locking** (vision, Glass Rx):
+  - The client sends the version it last saw; version 0 means "create".
+  - `UPDATE … WHERE version = $v` updates 0 rows when the version is stale, which returns `409 STALE_VERSION` with `details.currentVersion`.
+  - If two creates race, the loser hits the primary key and also gets `STALE_VERSION`. Tested with two parallel saves: exactly one wins.
+- **Near override:** a per-eye manual Near (`nearOverride.re|le`) replaces AUTO for that eye only. `nearAuto` tells the UI which one is showing.
+- **Sign-lock, twice:**
+  1. Every visit write locks the visit `FOR SHARE` and refuses `SIGNED` (`409 VISIT_SIGNED`). Signing will `UPDATE` the visit, so it waits for in-flight writes, and later writes see `SIGNED`.
+  2. Trigger `reject_write_on_signed_visit` on `visit_complaint`, `vision_reading`, `glass_rx` and `iop_reading` raises SQLSTATE `EMR01`, which the error handler maps to the same 409.
+- **Send to doctor:** a single conditional `UPDATE … WHERE queue_stage='OPTOM' AND status='OPTOM'` moves both to DOCTOR. If 0 rows change → `409 STAGE_CHANGED`, so a double click never double-moves the patient. Writes a stage-log row and an audit row. The optometrist can still edit until the doctor signs.
+- **Reads:** `GET /api/visits/:id/workup` is for OPTOMETRIST, DOCTOR, COUNSELOR and BILLING. Masters and settings are readable by every role.
+- **Seed:** loads complaints, medicines (with salts), `historyOptions` and `familyRelations`, upserting by normalised name. Without `SEED_PASSWORD` it skips users entirely, so it can be run against Neon at any time without touching passwords. A re-run resets seeded master rows to the seed values.
+
 ## Cut log (filled in during the build)
 
 | Time | Step | What was cut / deferred | Why |
 |---|---|---|---|
 | Step 1 | 1 | Shared clinical frame (patient banner + alert chips, stage bar + save indicator, section list) deferred to Step 3. Step 1 ships the app bar + role nav only. | The frame needs patient and visit data that only exist from Step 2/3. Building it empty would be untestable. |
 | Step 2 | 2 | Overview per-stage cards show time, owner and time-in-stage only; the per-stage clinical summary (findings, diagnosis, booking, bill) is added by Steps 3–6 as that data exists. `alerts` is an empty list until the allergy banner in Step 3. | No clinical data exists yet. |
+| Step 3A | 3 | No endpoint to delete or edit an IOP row (only add); no "+ Add 'xyz' as new" for complaints (needs the master-add permission, Step 7). | Not in the Step 3 brief's endpoint list; the evaluator doesn't use them. |
+| Step 3A | 3 | Masters responses are still `no-store`; the cache with `X-Cache` comes in Step 7. | Caching is Step 7's gate. |
 | Step 2 | 2 | A queue card opens the **Overview** for every role (admin: not clickable). Opening the role's own console for that visit comes with Steps 3–6. | Those consoles don't exist yet. |
 | Step 1 | 1 | Seed loads **users only**. Other sections (masters, rates, holidays, OT slots…) load in the step that creates their tables; `npm run seed` prints what it deferred. | Step 1 schema is limited to auth, users, roles and audit. |

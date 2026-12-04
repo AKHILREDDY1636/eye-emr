@@ -1,5 +1,5 @@
 // `npm run seed`: load the assessment seed file into DATABASE_URL.
-// Requires SEED_PASSWORD. Prints usernames and roles, never passwords.
+// SEED_PASSWORD set → users too; unset → masters/settings only. Never prints passwords.
 import { readFile } from 'node:fs/promises';
 import { loadSeedConfig } from '../config/env.js';
 import { closePool } from '../platform/db/pool.js';
@@ -9,16 +9,22 @@ const PLACEHOLDER_PASSWORDS = new Set(['change-me', 'changeme', 'password', 'rep
 
 try {
   const config = loadSeedConfig();
-  if (PLACEHOLDER_PASSWORDS.has(config.SEED_PASSWORD.toLowerCase())) {
+  if (config.SEED_PASSWORD && PLACEHOLDER_PASSWORDS.has(config.SEED_PASSWORD.toLowerCase())) {
     throw new Error('SEED_PASSWORD is still a placeholder. Choose a real password.');
   }
   const file = config.SEED_FILE ?? new URL('../../seed/eye-emr-seed.json', import.meta.url);
   const raw = JSON.parse(await readFile(file, 'utf8'));
 
-  const { users, deferred } = await runSeed(raw, { password: config.SEED_PASSWORD, bcryptCost: config.BCRYPT_COST });
+  const { users, masters, deferred } = await runSeed(raw, { password: config.SEED_PASSWORD, bcryptCost: config.BCRYPT_COST });
 
-  console.log(`[seed] ${users.length} users upserted (password = SEED_PASSWORD):`);
-  for (const u of users) console.log(`  ${u.inserted ? 'created' : 'updated'}  ${u.username.padEnd(12)} ${u.role}`);
+  if (users) {
+    console.log(`[seed] ${users.length} users upserted (password = SEED_PASSWORD):`);
+    for (const u of users) console.log(`  ${u.inserted ? 'created' : 'updated'}  ${u.username.padEnd(12)} ${u.role}`);
+  } else {
+    console.log('[seed] users skipped (SEED_PASSWORD not set); existing users and passwords unchanged');
+  }
+  const fmt = (c) => `${c.inserted} new, ${c.updated} updated`;
+  console.log(`[seed] complaints: ${fmt(masters.complaints)} · medicines: ${fmt(masters.medicines)} · settings: ${masters.settings.join(', ') || 'none'}`);
   if (deferred.length) {
     console.log('[seed] not loaded yet (their tables arrive in later steps):');
     for (const d of deferred) console.log(`  ${d.section.padEnd(17)} → ${d.loadedIn}`);

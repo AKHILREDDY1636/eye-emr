@@ -6,6 +6,9 @@ import { todayIST } from '../../domain/dates.js';
 import { getPatient, toPatientDto } from '../patients/patients.service.js';
 import { findActiveDoctor } from '../users/users.repository.js';
 import {
+  findVisitState,
+  lockVisitForWrite,
+  transitionVisit,
   findVisitByPatientAndDate,
   findVisitOverview,
   insertStageLog,
@@ -15,6 +18,62 @@ import {
 } from './visits.repository.js';
 
 export const QUEUE_STAGES = ['OPTOM', 'DOCTOR', 'COUNSELOR', 'BILLING', 'DONE'];
+
+export const visitSignedError = () => new AppError(409, 'VISIT_SIGNED', 'Visit is signed; clinical data is read-only');
+
+/**
+ * For every clinical write on a visit: inside the caller's transaction, lock
+ * the visit FOR SHARE and refuse if it is signed. Returns the visit state.
+ * (The sign-lock trigger repeats this check in the database.)
+ */
+export async function assertVisitEditable(tx, visitId) {
+  const visit = await lockVisitForWrite(tx, visitId);
+  if (!visit) throw new AppError(404, 'VISIT_NOT_FOUND', 'Visit not found');
+  if (visit.status === 'SIGNED') throw visitSignedError();
+  return visit;
+}
+
+/** Read-only access to a visit's state; 404 if unknown. */
+export async function getVisitState(visitId) {
+  const visit = await findVisitState(db, visitId);
+  if (!visit) throw new AppError(404, 'VISIT_NOT_FOUND', 'Visit not found');
+  return visit;
+}
+
+/**
+ * Optometrist hand-off: OPTOM → DOCTOR (both status and queue stage) as one
+ * conditional UPDATE. A second click, or a race with another tab, finds the
+ * visit no longer in OPTOM and gets 409 STAGE_CHANGED instead of a double move.
+ */
+export async function sendToDoctor(visitId, { user, requestId }) {
+  return withTx(async (tx) => {
+    const before = await findVisitState(tx, visitId);
+    if (!before) throw new AppError(404, 'VISIT_NOT_FOUND', 'Visit not found');
+    if (before.status === 'SIGNED') throw visitSignedError();
+
+    const after = await transitionVisit(tx, {
+      visitId,
+      fromStage: 'OPTOM',
+      fromStatus: 'OPTOM',
+      toStage: 'DOCTOR',
+      toStatus: 'DOCTOR',
+      userId: user.id,
+    });
+    if (!after) throw new AppError(409, 'STAGE_CHANGED', 'This patient has already moved on from the optometrist');
+
+    await insertStageLog(tx, { visitId, stage: 'DOCTOR', userId: user.id });
+    await writeAudit(tx, {
+      userId: user.id,
+      action: 'SEND_TO_DOCTOR',
+      entity: 'visit',
+      entityId: visitId,
+      before: { status: before.status, queueStage: before.queueStage },
+      after: { status: after.status, queueStage: after.queueStage },
+      requestId,
+    });
+    return { visit: after };
+  });
+}
 
 /**
  * Create today's OPD visit, idempotently: one visit per patient per IST day.

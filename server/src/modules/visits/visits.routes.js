@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authorize } from '../../platform/auth/middleware.js';
 import { ROLES } from '../../platform/auth/roles.js';
-import { AppError } from '../../platform/http/errors.js';
+import { uuidParam } from '../../platform/http/params.js';
 import { validateBody } from '../../platform/http/middleware.js';
 import { createVisit, getOverview, getQueue } from './visits.service.js';
 
@@ -12,11 +12,7 @@ const createVisitSchema = z.strictObject({
   doctorId: z.uuid('Choose a doctor'),
 });
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const visitIdParam = (req) => {
-  if (!UUID.test(req.params.id)) throw new AppError(404, 'VISIT_NOT_FOUND', 'Visit not found');
-  return req.params.id;
-};
+export const visitIdParam = (req) => uuidParam(req, 'id', ['VISIT_NOT_FOUND', 'Visit not found']);
 
 export function visitsRouter() {
   const router = Router();

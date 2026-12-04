@@ -30,6 +30,47 @@ export async function findVisitByPatientAndDate(db, { patientId, visitDate }) {
   return rows[0] ?? null;
 }
 
+/**
+ * Lock the visit row FOR SHARE for a clinical write. Many writers can hold it
+ * together, but signing (an UPDATE of the visit) waits for them, and they
+ * wait for a sign in progress: no write can slip in "during" the sign.
+ */
+export async function lockVisitForWrite(db, visitId) {
+  const { rows } = await db.query(
+    `SELECT id, patient_id AS "patientId", status, queue_stage AS "queueStage" FROM visit WHERE id = $1 FOR SHARE`,
+    [visitId],
+  );
+  return rows[0] ?? null;
+}
+
+/** Plain read of the visit's state (no lock). */
+export async function findVisitState(db, visitId) {
+  const { rows } = await db.query(
+    `SELECT id, patient_id AS "patientId", status, queue_stage AS "queueStage", visit_date AS "visitDate",
+            version, doctor_id AS "doctorId"
+       FROM visit WHERE id = $1`,
+    [visitId],
+  );
+  return rows[0] ?? null;
+}
+
+/**
+ * Optimistic stage transition: succeeds only if the visit is still in
+ * `fromStage` (and its clinical status still `fromStatus`). Returns the
+ * updated row, or null if someone else moved it first.
+ */
+export async function transitionVisit(db, { visitId, fromStage, fromStatus, toStage, toStatus, userId }) {
+  const { rows } = await db.query(
+    `UPDATE visit
+        SET queue_stage = $4, status = $5, stage_changed_at = now(),
+            version = version + 1, updated_at = now(), updated_by = $6
+      WHERE id = $1 AND queue_stage = $2 AND status = $3
+      RETURNING ${VISIT_COLUMNS}, version`,
+    [visitId, fromStage, fromStatus, toStage, toStatus, userId],
+  );
+  return rows[0] ?? null;
+}
+
 export async function insertStageLog(db, { visitId, stage, userId }) {
   await db.query('INSERT INTO visit_stage_log (visit_id, stage, by_user) VALUES ($1, $2, $3)', [visitId, stage, userId]);
 }
