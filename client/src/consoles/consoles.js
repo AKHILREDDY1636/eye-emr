@@ -1,14 +1,6 @@
 // Display copy for each role's Step 1 dashboard: what the console is for and
 // which assessment step builds it. Placeholder text only, no features yet.
 export const CONSOLE_INFO = {
-  doctor: {
-    summary: 'Diagnosis, medicines, investigations, surgery advice and signing.',
-    upcoming: [
-      ['Diagnosis and medicines with allergy check', 4],
-      ['Investigations and surgery advised', 4],
-      ['Sign & lock, printable Rx', 4],
-    ],
-  },
   counselor: {
     summary: 'Counselling dashboard, surgery booking, estimates and OT slots.',
     upcoming: [

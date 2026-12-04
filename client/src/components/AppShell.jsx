@@ -7,7 +7,7 @@ export default function AppShell({ children }) {
   const { user, logout } = useAuth();
   return (
     <div className="shell">
-      <header className="appbar">
+      <header className="appbar no-print">
         <div className="brand">
           <img src="/eye.svg" alt="" width="24" height="24" />
           Techdome Eye EMR

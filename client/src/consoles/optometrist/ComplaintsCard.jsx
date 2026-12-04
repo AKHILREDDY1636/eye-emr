@@ -4,6 +4,7 @@
 // formula); the server recomputes and stores it.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client.js';
+import Segmented from '../../components/Segmented.jsx';
 import TypeAhead from '../../components/TypeAhead.jsx';
 import EyeTag from '../../components/clinical/EyeTag.jsx';
 import { useSave } from '../../hooks/useSaveTracker.jsx';
@@ -13,24 +14,6 @@ import { EYE_SITES } from '@shared/clinical.js';
 const UNITS = ['D', 'W', 'M', 'Y'];
 const UNIT_KEYS = { d: 'D', w: 'W', m: 'M', y: 'Y' };
 const EMPTY = { n: '', unit: 'D', eye: null };
-
-function Segmented({ options, value, onChange, label, className = '' }) {
-  return (
-    <span className={`segmented ${className}`} role="group" aria-label={label}>
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          className={`${value === o ? 'on' : ''} ${o === 'RE' ? 'seg-re' : o === 'LE' ? 'seg-le' : ''}`}
-          aria-pressed={value === o}
-          onClick={() => onChange(o)}
-        >
-          {o}
-        </button>
-      ))}
-    </span>
-  );
-}
 
 function ComplaintDetails({ item, extra, setExtra, hint, durationRef, onAdd }) {
   const n = extra.n === '' ? null : Number(extra.n);

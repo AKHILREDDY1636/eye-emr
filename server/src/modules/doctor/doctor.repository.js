@@ -85,9 +85,13 @@ export async function softDeleteMedicine(db, { visitId, rowId, userId }) {
 }
 
 // ── Investigation orders ─────────────────────────────────────────────────
+// The GENERAL rate is for display only; billing prices from the bill's bed category.
 const ORDER_SELECT = `
-  SELECT o.id, o.service_id AS "serviceId", s.code, s.name, s.category, o.eye, o.created_at AS "createdAt"
-    FROM visit_order o JOIN service s ON s.id = o.service_id`;
+  SELECT o.id, o.service_id AS "serviceId", s.code, s.name, s.category, s.department, o.eye,
+         r.rate_paise::int AS "generalRatePaise", o.created_at AS "createdAt"
+    FROM visit_order o
+    JOIN service s ON s.id = o.service_id
+    LEFT JOIN rate_list_item r ON r.service_id = s.id AND r.bed_category = 'GENERAL'`;
 
 export async function listOrders(db, visitId) {
   const { rows } = await db.query(`${ORDER_SELECT} WHERE o.visit_id = $1 AND o.deleted_at IS NULL ORDER BY o.created_at`, [visitId]);

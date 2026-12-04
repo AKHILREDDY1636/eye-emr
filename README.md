@@ -13,9 +13,14 @@ An outpatient Eye EMR with six role consoles sharing one patient and visit recor
   - IOP with corrected AUTO.
   - Auto-save with optimistic locking and offline retry.
   - Complete & send to Doctor.
-- **Step 4 (doctor), in progress:**
-  - Backend complete (4A): diagnosis, medicines with a server-side allergy check by salt (replace or override), investigation orders, surgery advice, review date, sign & lock with routing, and the printable Rx data.
-  - The doctor UI is Step 4B.
+- **Step 4 (doctor):** complete.
+  - Worklist, with the read-only optometry Snapshot.
+  - Diagnosis (eye only for eye-related items; the first is Primary).
+  - Medicines with a server-side allergy check by salt: red row and blocking banner, Replace or Override with a reason.
+  - Investigations through the Add Services picker.
+  - Surgery advised, and review (default 1 W).
+  - Sign & complete with a confirm dialog, which locks the visit and routes it to the counselor or billing.
+  - Printable Rx.
 - Counselor, billing and admin consoles still show their placeholder (Steps 5–7).
 
 | | |

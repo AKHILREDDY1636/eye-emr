@@ -10,9 +10,10 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { CONSOLE_INFO } from '../consoles/consoles.js';
 import FrontOfficeConsole from '../consoles/front-office/FrontOfficeConsole.jsx';
 import OptometristConsole from '../consoles/optometrist/OptometristConsole.jsx';
+import DoctorConsole from '../consoles/doctor/DoctorConsole.jsx';
 
 // Consoles that are built so far; the rest show their Step 1 placeholder.
-const BUILT = { 'front-office': FrontOfficeConsole, optometrist: OptometristConsole };
+const BUILT = { 'front-office': FrontOfficeConsole, optometrist: OptometristConsole, doctor: DoctorConsole };
 
 export default function ConsolePage() {
   const { consoleKey } = useParams();

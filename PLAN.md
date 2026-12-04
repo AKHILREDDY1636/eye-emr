@@ -452,6 +452,7 @@ Check-ins happen at ~1:05 and ~2:50.
 |---|---|---|
 | 0 | ✅ Complete | `PLAN.md` pushed (commit `57b848a`). |
 | 1 | ✅ **Complete, verified live 4 Dec 2026** | Frontend https://eye-emr.vercel.app · API https://eye-emr.onrender.com/health (`db: ok`). Neon migrated and seeded; all 7 seeded users log in and land on their own console; cross-role console calls return 403; CORS allows only the Vercel origin; `/api` responses carry `Cache-Control: no-store`. Auto-deploy on push: Vercel (frontend) + Render (API, migrates on start). 76 server tests green. Shared clinical frame deferred to Step 3 (see cut log). |
+| 4 | ✅ **Doctor console complete**, evaluator steps 9–12 passed locally in Chrome (3 consecutive runs, 31 checks each); verify on the live URL after deploy | Step 9: Myopia with no eye → blocked. Step 10: Moxifloxacin → red row + "Allergy: Moxifloxacin" banner, Sign disabled. Step 11: Replace → Ciprofloxacin, OCT Retina BE (₹2,500), MICS LE Routine, review 1 M, sign via confirm dialog → read-only, Rx prints (Near Plano / +3.50), patient leaves the worklist and is in COUNSELOR. Step 12: API write after sign → 409. Also: combination-drop clash, Override… with reason, no advice → billing. |
 | 4A | ✅ Doctor backend built and tested locally (UI is Step 4B) | Evaluator steps 9–12 via the API: Myopia without eye → 422; Moxifloxacin with a Moxifloxacin allergy → saved with clash, sign → 422 ALLERGY_CLASH; Replace with Ciprofloxacin; OCT Retina BE; MICS LE Routine; review 1 M; sign → COUNSELOR; Rx; any write after sign → 409 VISIT_SIGNED. 158 server tests green (incl. concurrent signs, concurrent primary diagnosis, trigger on every new child table). |
 | 3 | ✅ **Optometrist console complete**, evaluator steps 3–8 passed locally in Chrome (3 consecutive runs, 33 checks each); verify on the live URL after deploy | Step 6: Near AUTO Plano/−0.50×180 and +3.50/−0.75×90 (cyan). Step 7: corrected IOP 16.0/24.0; Sph +35 flagged and saved. Step 8: hard refresh loses nothing, Complete & send → DOCTOR on the queue board. Also verified: 8 Rx fields typed fast → 1 PUT; slow network → max 1 request in flight and the intermediate value skipped; offline → "Offline – will retry" then saved; a second tab's save → "Changed elsewhere — reload". |
 | 3B | ✅ Frame + complaints/history/allergy UI tested locally in Chrome | Evaluator steps 3–5 in the browser: type-ahead order, ↓ + Enter, duration `6` + `m`, site RE (blue), duplicate blocked, Headache row without site, Moxifloxacin → red banner chip. Offline write shows "Offline – will retry" and saves on reconnect; hard refresh keeps everything. Vision, Glass Rx, IOP and send-to-doctor UI are Step 3C. |
@@ -732,12 +733,39 @@ Live checklist (from the brief):
   - `GET /visits/:id/workup` now includes a `doctor` block: diagnoses, medicines with live clash/`blocking`, orders, surgery advice, review date and `unresolvedClashes`.
   - `GET /visits/:id/rx` returns the printable prescription data, including the Glass Rx. Readers: DOCTOR, OPTOMETRIST, COUNSELOR, BILLING.
 
+## Step 4B decisions (doctor UI)
+
+- **Frame:** the shared `ClinicalFrame` gained an `aside` slot. The doctor puts the **read-only Snapshot** there instead of the section list. The Snapshot shows complaints, history, allergy, vision, Glass Rx with Near (AUTO cyan) and the latest IOP measured/corrected, and has no inputs.
+- **Worklist:** today's DOCTOR visits from the shared `useQueue` poll. On the queue board, a doctor's DOCTOR cards open `/visits/:id/doctor`. Signing moves the patient to COUNSELOR/BILLING, so they drop off the worklist.
+- **Diagnosis:** type-ahead by name or ICD. The highlighted row shows RE/LE/BE **only for eye-related** items, and Enter without an eye shows a hint instead of saving. The list shows ICD, eye and the Primary tag.
+- **Medicines:**
+  - Type-ahead (default items first). The highlighted row shows an eye selector (eye-related drugs only) and a dose field whose placeholder is the default dose, which is used when the field is left empty.
+  - The server's clash check decides; the UI only renders it:
+    - a **red row** (#9F1C14 on #FDECEC) and a **blocking banner** "⚠ Allergy: <salt>"
+    - **Replace** removes the medicine and focuses the picker
+    - **Override…** opens a reason box (≥ 5 characters; the button stays disabled until then)
+  - An overridden row stays amber and shows the reason.
+- **Investigations:** the Add Services picker inline (Screen 7). One search box matches service, code, category or department. The results table shows category, department, rate (General), an eye selector for eye-related services, and Add. Already-ordered services are greyed. The "Selected services" table above shows the rates.
+- **Surgery advised** and **Review** have no Save buttons: they save ~700 ms after the last change through the same save tracker (`useDebouncedSave`).
+  - Advice saves only once package and eye are set. "No surgery advised" plus Confirm deletes it.
+  - Review shows the resulting date live (shared `reviewDate`). **The default 1 W is written when the doctor first opens a visit without a review date**, so every signed visit has one.
+- **Sign & complete:**
+  - Lives in the stage bar. It is disabled while `unresolvedClashes > 0` (with the reason shown) or before the optometrist's hand-off.
+  - A confirm dialog summarises the record and says where the patient goes (counselor if surgery was advised, else billing).
+  - It flushes pending saves, then signs. A 422 ALLERGY_CLASH lists the medicines.
+  - Afterwards the page reloads read-only: every input disappears or is disabled, the stage bar shows "Signed · read-only", and a banner links to the Rx and the worklist.
+- **Printable Rx** (`/visits/:id/rx`, any clinical role):
+  - Contents: patient, allergy, date, diagnoses, medicines with eye and dose (and any override reason), Glass Rx with Near rows (Sph 0 printed as **Plano**), investigations, surgery advised, review date, doctor name and signed time.
+  - **Print** calls `window.print()`. Print CSS hides the app bar and buttons and uses A4 margins. An unsigned visit prints with a DRAFT mark.
+
 ## Cut log (filled in during the build)
 
 | Time | Step | What was cut / deferred | Why |
 |---|---|---|---|
 | Step 1 | 1 | Shared clinical frame (patient banner + alert chips, stage bar + save indicator, section list) deferred to Step 3. Step 1 ships the app bar + role nav only. | The frame needs patient and visit data that only exist from Step 2/3. Building it empty would be untestable. |
 | Step 2 | 2 | Overview per-stage cards show time, owner and time-in-stage only; the per-stage clinical summary (findings, diagnosis, booking, bill) is added by Steps 3–6 as that data exists. `alerts` is an empty list until the allergy banner in Step 3. | No clinical data exists yet. |
+| Step 4B | 4 | Medicine rows have dose only (no separate frequency/days columns as in Screen 6); no Template / WhatsApp / Discharge / Referral buttons; Rx has no hospital letterhead. | Dose text covers frequency and duration ("1 drop 4 times a day x 7 days"); the rest is in the Step 4 SKIP box or out of scope (letterheads). |
+| Step 4B | 4 | After signing, the surgery-advice and review fields show as disabled controls rather than plain text. | Read-only either way (and the API rejects writes); same layout before and after signing. |
 | Step 4A | 4 | No "examination findings" grid, templates, drawing or referral letters (Step 4 SKIP box). Sign doesn't require a diagnosis. | Not in the Step 4 build list; the brief doesn't make a diagnosis mandatory. |
 | Step 3C | 3 | IOP rows can't be edited or deleted (add-only); no "Copy RE → LE", no Auto-ref/PGP/retinoscopy tabs; vision has no "With CL" row. | Not in the Step 3 build list (Screen 5 SKIP box); add-only IOP matches the timed-reading model. |
 | Step 3C | 3 | Near AUTO is not flagged when the computed value is out of range (e.g. Sph +35 + Add 2 = +37); the distance value that causes it is. | §7 flags input values; flagging the derived value would double-report. |

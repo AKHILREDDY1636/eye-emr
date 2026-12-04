@@ -23,13 +23,17 @@ function SectionList({ sections }) {
   );
 }
 
-export default function ClinicalFrame({ patient, allergies, visit, doctorName, sections, readOnly, actions, children }) {
+/**
+ * `aside` replaces the section list on the left (the doctor shows the
+ * read-only optometry Snapshot there instead).
+ */
+export default function ClinicalFrame({ patient, allergies, visit, doctorName, sections, aside, readOnly, actions, children }) {
   return (
     <div className="clinical-frame">
       <PatientBanner patient={patient} allergies={allergies} visit={visit} doctorName={doctorName} />
       <StageBar queueStage={visit.queueStage} readOnly={readOnly} actions={actions} />
-      <div className="frame-body">
-        <SectionList sections={sections} />
+      <div className={`frame-body ${aside ? 'frame-body-wide' : ''}`}>
+        {aside ?? <SectionList sections={sections} />}
         <div className="frame-main">{children}</div>
       </div>
     </div>

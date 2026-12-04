@@ -17,10 +17,14 @@ export default function QueuePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const canOpen = user.role !== 'ADMIN'; // admin has no clinical access
-  // Where a card leads: the optometrist works OPTOM patients in the workup;
-  // everything else opens the Overview until that role's console exists.
-  const target = (stage, visitId) =>
-    user.role === 'OPTOMETRIST' && stage === 'OPTOM' ? `/visits/${visitId}/optometry` : `/visits/${visitId}/overview`;
+  // Where a card leads: the optometrist works OPTOM patients, the doctor works
+  // DOCTOR patients; everything else opens the Overview until that role's
+  // console exists.
+  const target = (stage, visitId) => {
+    if (user.role === 'OPTOMETRIST' && stage === 'OPTOM') return `/visits/${visitId}/optometry`;
+    if (user.role === 'DOCTOR' && stage === 'DOCTOR') return `/visits/${visitId}/doctor`;
+    return `/visits/${visitId}/overview`;
+  };
 
   return (
     <>
