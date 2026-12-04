@@ -8,9 +8,9 @@ services:
     plan: free
     rootDir: server
     buildCommand: npm ci --omit=dev
-    # Free plan has no pre-deploy hook, so migrations run before start.
-    # They are idempotent, checksum-guarded and lock-protected.
-    startCommand: npm run migrate && npm start
+    # `npm start` applies pending migrations, then starts the API (free plan has
+    # no pre-deploy hook). Idempotent, checksum-guarded and advisory-locked.
+    startCommand: npm start
     healthCheckPath: /health
     autoDeploy: true
     envVars:

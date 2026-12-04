@@ -447,6 +447,12 @@ A gate must be **true on the live URL** before moving on. If a step overruns by 
 
 Check-ins happen at ~1:05 and ~2:50.
 
+### Gate status
+| Step | Gate | Evidence |
+|---|---|---|
+| 0 | ✅ Complete | `PLAN.md` pushed (commit `57b848a`). |
+| 1 | ✅ **Complete, verified live 4 Dec 2026** | Frontend https://eye-emr.vercel.app · API https://eye-emr.onrender.com/health (`db: ok`). Neon migrated and seeded; all 7 seeded users log in and land on their own console; cross-role console calls return 403; CORS allows only the Vercel origin; `/api` responses carry `Cache-Control: no-store`. Auto-deploy on push: Vercel (frontend) + Render (API, migrates on start). 76 server tests green. Shared clinical frame deferred to Step 3 (see cut log). |
+
 **Tests to have green by Step 8** (as listed in the brief):
 - Near Rx
 - Corrected IOP

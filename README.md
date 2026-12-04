@@ -2,12 +2,13 @@
 
 An outpatient Eye EMR with six role consoles sharing one patient and visit record. It is built step by step against the Techdome assessment brief; see [PLAN.md](PLAN.md) for the plan, the ERD, the endpoint list and the cut log.
 
-**Status: Step 1 (platform) is implemented locally.** Login, roles, RBAC, audit log, migrations, seed, health check and a placeholder dashboard per role all work. No console features yet (Steps 2–7). The live deployment is not set up yet, so the Step 1 gate is **not** complete.
+**Status: Step 1 (platform) gate verified live (4 Dec 2026).** Login, roles, RBAC, audit log, migrations, seed, health check and a placeholder dashboard per role all work on the live URLs. No console features yet (Steps 2–7).
 
 | | |
 |---|---|
-| Live frontend | Vercel (`client/`), URL to be added |
-| Live API | https://eye-emr.onrender.com (`/health`) |
+| Live frontend | https://eye-emr.vercel.app (Vercel, `client/`) |
+| Live API | https://eye-emr.onrender.com · health: https://eye-emr.onrender.com/health (Render free tier: first request after idle can take ~1 min) |
+| Database | Neon Postgres (migrated + seeded) |
 
 ---
 
@@ -28,6 +29,8 @@ render.yaml         Render blueprint: API web service + static frontend
 ```
 
 ## Logins
+
+Live: https://eye-emr.vercel.app. Password: shared privately with the evaluators; it is never in this repo.
 
 The seed file `server/seed/eye-emr-seed.json` defines seven users and **contains no passwords**. As the seed file's own note specifies, `npm run seed` gives every user the password in the `SEED_PASSWORD` environment variable and stores only a bcrypt hash. You choose that value per environment. The production value is shared privately, never committed.
 
@@ -134,7 +137,7 @@ The integration tests run migrations and the real seed file against a real Postg
    - `DATABASE_URL`: the Neon pooled URL.
    - `CORS_ORIGINS`: the `eye-emr-web` URL.
    - `VITE_API_URL`: the `eye-emr-api` URL.
-3. Every push to `main` redeploys both. The API runs `npm run migrate` before it starts.
+3. Every push to `main` redeploys. The API's `npm start` applies pending migrations before it listens, so Neon is migrated on every deploy (safe to repeat: idempotent, checksum-guarded, advisory-locked).
 
 **Seed production once, from your machine.** It is safe to re-run.
 
