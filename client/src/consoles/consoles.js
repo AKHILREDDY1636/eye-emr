@@ -1,15 +1,6 @@
 // Display copy for each role's Step 1 dashboard: what the console is for and
 // which assessment step builds it. Placeholder text only, no features yet.
 export const CONSOLE_INFO = {
-  optometrist: {
-    summary: 'Complaints, history and allergy, vision, Glass Rx and IOP.',
-    upcoming: [
-      ['Complaints with duration and site', 3],
-      ['History and drug allergy (banner chip)', 3],
-      ['Vision, Glass Rx (AUTO Near), IOP (AUTO corrected)', 3],
-      ['Auto-save and send to doctor', 3],
-    ],
-  },
   doctor: {
     summary: 'Diagnosis, medicines, investigations, surgery advice and signing.',
     upcoming: [

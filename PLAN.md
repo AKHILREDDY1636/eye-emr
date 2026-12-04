@@ -452,6 +452,7 @@ Check-ins happen at ~1:05 and ~2:50.
 |---|---|---|
 | 0 | ✅ Complete | `PLAN.md` pushed (commit `57b848a`). |
 | 1 | ✅ **Complete, verified live 4 Dec 2026** | Frontend https://eye-emr.vercel.app · API https://eye-emr.onrender.com/health (`db: ok`). Neon migrated and seeded; all 7 seeded users log in and land on their own console; cross-role console calls return 403; CORS allows only the Vercel origin; `/api` responses carry `Cache-Control: no-store`. Auto-deploy on push: Vercel (frontend) + Render (API, migrates on start). 76 server tests green. Shared clinical frame deferred to Step 3 (see cut log). |
+| 3B | ✅ Frame + complaints/history/allergy UI tested locally in Chrome | Evaluator steps 3–5 in the browser: type-ahead order, ↓ + Enter, duration `6` + `m`, site RE (blue), duplicate blocked, Headache row without site, Moxifloxacin → red banner chip. Offline write shows "Offline – will retry" and saves on reconnect; hard refresh keeps everything. Vision, Glass Rx, IOP and send-to-doctor UI are Step 3C. |
 | 3A | ✅ Backend built and tested locally (UI is Step 3B) | Evaluator steps 3–8 via the API: type-ahead order, start date, duplicate 409, Headache without site, allergy, Near AUTO, Sph +35 flagged, corrected IOP 16.0/24.0, persistence, send → DOCTOR, second send 409. 140 server tests green. Sign-lock enforced in the service and by a DB trigger (verified with the service check disabled). |
 | 2 | ✅ Built and tested locally; verify on the live URL after deploy | Evaluator steps 1–2 done by hand in Chrome against local Postgres: Ajay → `UH000001`, age 58; second visit create returns the same visit (`created:false`); Ajay in OPTOM on a board that refreshes every 5 s; Overview journey shows Registration + Optometrist with time and user. 105 server tests green (incl. 5 parallel visit creates → one row). Migration `002` runs on Render start. |
 
@@ -644,12 +645,40 @@ Live checklist (from the brief):
 - **Reads:** `GET /api/visits/:id/workup` is for OPTOMETRIST, DOCTOR, COUNSELOR and BILLING. Masters and settings are readable by every role.
 - **Seed:** loads complaints, medicines (with salts), `historyOptions` and `familyRelations`, upserting by normalised name. Without `SEED_PASSWORD` it skips users entirely, so it can be run against Neon at any time without touching passwords. A re-run resets seeded master rows to the seed values.
 
+## Step 3B decisions (optometrist UI, part 1)
+
+- **Shared clinical frame** (`client/src/components/clinical/`): `ClinicalFrame` = `PatientBanner` + `StageBar` + section list + cards. The doctor and counselor consoles will reuse it.
+  - **Banner allergy chip:** red `⚠ Allergy: <salts>` (#9F1C14 on #FDECEC), a green `NKDA`, or a neutral "Allergy not recorded".
+  - **Stage bar:** Optometrist → Doctor → Counselor, with the current stage highlighted, plus the save indicator and the console's action slot.
+- **Auto-save** (`useSaveTracker`): every write goes through `save(fn)`.
+  - It shows `Saving…`, then `✓ Saved · HH:MM`.
+  - On a network failure it shows `Offline – will retry` and retries **the same write** every 3 s until it succeeds. Writes are chained, so a retried write never overtakes a later one.
+  - Business errors (409/422) are not retried; the card shows them inline.
+  - After each successful write the workup is re-read, so the banner, section dots and cards always show what the server stored.
+- **`<TypeAhead>`:**
+  - Loads 250 ms after the last keystroke; a newer keystroke aborts the older request with `AbortController`.
+  - Shows the default items on focus; ↑/↓ moves, Enter picks, Esc closes.
+  - A `renderDetails` slot puts extra controls inside the highlighted row.
+  - A lookup that failed offline re-runs on the browser's `online` event.
+- **Complaint row:** duration number plus D/W/M/Y; the site (RE, LE, BE, RE>LE, LE>RE, NA) appears **only for eye-related complaints**.
+  - Keyboard-first: Enter with no duration focuses the duration field, `6` then `m` sets 6 months, Enter adds.
+  - The row previews the start date with the shared formula.
+  - RE is blue (#1D4ED8), LE orange (#B45309); never OD/OS. Controls are ≥ 36 px.
+- **History:** chips per type with × to remove, and an add field fed by the seed's `historyOptions` (free text allowed). Family history needs a relation picked from `familyRelations`.
+- **Allergy:** a salt type-ahead from the medicine master, plus an `Add "<typed>"` entry for salts we don't stock. An explicit **Mark NKDA** button shows only while nothing is recorded; once a salt is recorded, NKDA is hidden (and vice versa).
+- **Routing:**
+  - The optometrist console is a worklist of today's OPTOM patients, plus DOCTOR patients ("editable until the doctor signs"), polled with the shared `useQueue` hook.
+  - `/visits/:id/optometry` is the workup.
+  - On the queue board, an optometrist's OPTOM cards open the workup; every other card opens the Overview.
+
 ## Cut log (filled in during the build)
 
 | Time | Step | What was cut / deferred | Why |
 |---|---|---|---|
 | Step 1 | 1 | Shared clinical frame (patient banner + alert chips, stage bar + save indicator, section list) deferred to Step 3. Step 1 ships the app bar + role nav only. | The frame needs patient and visit data that only exist from Step 2/3. Building it empty would be untestable. |
 | Step 2 | 2 | Overview per-stage cards show time, owner and time-in-stage only; the per-stage clinical summary (findings, diagnosis, booking, bill) is added by Steps 3–6 as that data exists. `alerts` is an empty list until the allergy banner in Step 3. | No clinical data exists yet. |
+| Step 3B | 3 | On a SIGNED visit the UI makes history and allergy read-only too, although the API still allows them (they are patient-level). | Simplest correct-looking UI; editing allergy after signing belongs in the doctor/front-office flow later. |
+| Step 3B | 3 | Client bundle is one 528 kB chunk (157 kB gzipped); Vite warns about size. No code-splitting yet. | Not a correctness issue; revisit in Step 8 if load time matters. |
 | Step 3A | 3 | No endpoint to delete or edit an IOP row (only add); no "+ Add 'xyz' as new" for complaints (needs the master-add permission, Step 7). | Not in the Step 3 brief's endpoint list; the evaluator doesn't use them. |
 | Step 3A | 3 | Masters responses are still `no-store`; the cache with `X-Cache` comes in Step 7. | Caching is Step 7's gate. |
 | Step 2 | 2 | A queue card opens the **Overview** for every role (admin: not clickable). Opening the role's own console for that visit comes with Steps 3–6. | Those consoles don't exist yet. |

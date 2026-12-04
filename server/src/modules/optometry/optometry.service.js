@@ -78,7 +78,14 @@ export async function getWorkup(visitId) {
     listIop(db, visitId),
   ]);
   return {
-    visit: { id: visit.id, visitDate: visit.visitDate, status: visit.status, queueStage: visit.queueStage, version: visit.version },
+    visit: {
+      id: visit.id,
+      visitDate: visit.visitDate,
+      status: visit.status,
+      queueStage: visit.queueStage,
+      version: visit.version,
+      doctorName: visit.doctorName,
+    },
     editable: visit.status !== 'SIGNED',
     patient,
     history: clinical.history,

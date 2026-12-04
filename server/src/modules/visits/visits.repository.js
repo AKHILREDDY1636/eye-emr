@@ -46,9 +46,10 @@ export async function lockVisitForWrite(db, visitId) {
 /** Plain read of the visit's state (no lock). */
 export async function findVisitState(db, visitId) {
   const { rows } = await db.query(
-    `SELECT id, patient_id AS "patientId", status, queue_stage AS "queueStage", visit_date AS "visitDate",
-            version, doctor_id AS "doctorId"
-       FROM visit WHERE id = $1`,
+    `SELECT v.id, v.patient_id AS "patientId", v.status, v.queue_stage AS "queueStage",
+            v.visit_date AS "visitDate", v.version, v.doctor_id AS "doctorId", d.full_name AS "doctorName"
+       FROM visit v JOIN app_user d ON d.id = v.doctor_id
+      WHERE v.id = $1`,
     [visitId],
   );
   return rows[0] ?? null;

@@ -6,6 +6,7 @@ import NotFoundPage from './pages/NotFoundPage.jsx';
 import AppShell from './components/AppShell.jsx';
 import QueuePage from './pages/QueuePage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
+import WorkupPage from './consoles/optometrist/WorkupPage.jsx';
 
 function RequireAuth({ children }) {
   const { user, status } = useAuth();
@@ -41,6 +42,7 @@ export default function App() {
       />
       <Route path="/queue" element={<Protected><QueuePage /></Protected>} />
       <Route path="/visits/:visitId/overview" element={<Protected><OverviewPage /></Protected>} />
+      <Route path="/visits/:visitId/optometry" element={<Protected><WorkupPage /></Protected>} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

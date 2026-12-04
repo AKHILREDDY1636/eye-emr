@@ -1,13 +1,9 @@
-// Queue board: where every patient is right now. Polls every 5 s while the
-// tab is visible; each poll cancels the previous one, and polling stops
-// when the page is hidden (no traffic from background tabs).
-import { useCallback, useEffect, useRef, useState } from 'react';
+// Queue board: where every patient is right now (polling: see useQueue).
 import { useNavigate } from 'react-router';
-import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { useQueue } from '../hooks/useQueue.js';
 import { formatMinutes, formatTimeIST } from '../lib/dates.js';
 
-const POLL_MS = 5000;
 const COLUMNS = [
   ['OPTOM', 'Optometrist'],
   ['DOCTOR', 'Doctor'],
@@ -16,48 +12,15 @@ const COLUMNS = [
   ['DONE', 'Done'],
 ];
 
-function useQueue() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const timer = useRef(null);
-  const ctrl = useRef(null);
-
-  const stop = useCallback(() => {
-    clearTimeout(timer.current);
-    ctrl.current?.abort();
-  }, []);
-
-  const poll = useCallback(async () => {
-    stop();
-    ctrl.current = new AbortController();
-    try {
-      setData(await api('/api/queue', { signal: ctrl.current.signal }));
-      setError('');
-    } catch (err) {
-      if (err.name === 'AbortError') return;
-      setError(err.message);
-    }
-    if (document.visibilityState === 'visible') timer.current = setTimeout(poll, POLL_MS);
-  }, [stop]);
-
-  useEffect(() => {
-    const onVisibility = () => (document.visibilityState === 'visible' ? poll() : stop());
-    document.addEventListener('visibilitychange', onVisibility);
-    poll();
-    return () => {
-      document.removeEventListener('visibilitychange', onVisibility);
-      stop();
-    };
-  }, [poll, stop]);
-
-  return { data, error };
-}
-
 export default function QueuePage() {
   const { data, error } = useQueue();
   const { user } = useAuth();
   const navigate = useNavigate();
   const canOpen = user.role !== 'ADMIN'; // admin has no clinical access
+  // Where a card leads: the optometrist works OPTOM patients in the workup;
+  // everything else opens the Overview until that role's console exists.
+  const target = (stage, visitId) =>
+    user.role === 'OPTOMETRIST' && stage === 'OPTOM' ? `/visits/${visitId}/optometry` : `/visits/${visitId}/overview`;
 
   return (
     <>
@@ -82,7 +45,7 @@ export default function QueuePage() {
                   type="button"
                   className="queue-card"
                   disabled={!canOpen}
-                  onClick={() => navigate(`/visits/${v.visitId}/overview`)}
+                  onClick={() => navigate(target(stage, v.visitId))}
                 >
                   <strong>{v.patientName}</strong>
                   <span>{v.uhid}</span>
