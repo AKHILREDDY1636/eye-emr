@@ -3,21 +3,31 @@
 > Step 0 deliverable. Source of truth: *Techdome Eye EMR Senior Developer Assignment* (Dec 2026).
 > Where a screen and a written rule disagree, the written rule wins. Cuts and deviations are logged at the bottom as they happen.
 
+### Revision after Step 1 (what changed from the original plan, and why)
+| Original plan | Now | Why |
+|---|---|---|
+| npm workspaces `apps/web`, `apps/api`, `packages/domain` | Two independent packages: **`client/`** and **`server/`**, each with its own lockfile | Requested layout. Each folder deploys on its own (Render `rootDir`) with no workspace tooling. |
+| Shared `packages/domain` for UI + server | Calculations live in **`server/src/domain/`** (authoritative). The client shows values returned by the API (e.g. the Glass Rx save returns AUTO Near). | Client and server are separate deployables, so neither can import the other's code. Any client-side preview copies the formula and is marked as a mirror. |
+| Express serves the built frontend (same origin, httpOnly cookie) | Frontend is a **separate Render static site**. The API has a **CORS allow-list** (`CORS_ORIGINS`). Auth is a **Bearer JWT** held in `sessionStorage`. | The frontend is deployed separately with CORS, as requested. Cross-site cookies are blocked by many browsers, so a Bearer header is the reliable option. |
+| React 18 / Express 4 | React 19 + Vite 8 + React Router 7; Express 5; zod 4 | Current majors with no known advisories (`npm audit` clean). Express 5 forwards async errors natively. |
+| `/api/health` | `GET /health` (outside `/api`) | Requested path. |
+| Seed file missing | **Seed file present** (`server/seed/eye-emr-seed.json`). Passwords come from `SEED_PASSWORD`, per the seed's own note. | Resolves assumptions 1–3 below. |
+
 ---
 
 ## 1. Technology stack and why
 
 | Layer | Choice | Why |
 |---|---|---|
-| Frontend | **React 18 + Vite + JavaScript**, React Router, plain CSS with the spec's design tokens | Fast dev server and build; no TypeScript or CSS framework setup to slow a 4-hour build. |
+| Frontend | **React 19 + Vite 8 + JavaScript**, React Router 7, plain CSS with the spec's design tokens | Fast dev server and build; no TypeScript or CSS framework setup to slow a 4-hour build. |
 | Backend | **Node.js 20 + Express + JavaScript** | Small and well known. Middleware is a natural place for RBAC, `no-store`, request IDs and error mapping. |
 | Database | **PostgreSQL 16 (Neon free tier)** | Row locks (`SELECT … FOR UPDATE`), partial unique indexes, `CHECK` constraints and real transactions. The integrity rules depend on all four. |
 | DB access | **`pg` (node-postgres)**, hand-written SQL, `pg.Pool` | Full control over transactions and locks, with no ORM magic hiding `FOR UPDATE`. One `withTx(fn)` helper. |
 | Migrations / seed | Plain numbered `.sql` files + a ~40-line runner (`schema_migrations` table); `npm run seed` loads `eye-emr-seed.json` idempotently (upserts) | No extra tool to learn. Re-running is safe. Works the same against Neon in production. |
-| Auth | Login → signed JWT (`jsonwebtoken`), sent as an httpOnly `SameSite=Lax` cookie **and** returned for `Authorization: Bearer` (for curl, the evaluator and the bonus CLI). Passwords hashed with `bcryptjs` at seed time, plaintext only in env. | Stateless, so no session table. |
+| Auth | Login → signed JWT (`jsonwebtoken`, HS256, 8 h), sent as `Authorization: Bearer` (browser keeps it in `sessionStorage`; same header works for curl, the evaluator and the bonus CLI). Passwords hashed with `bcryptjs`; plaintext only in env (`SEED_PASSWORD`). The user's role is re-read from the DB on every request. | Stateless tokens, but deactivation and role changes still apply immediately. |
 | Validation | `zod` schemas per endpoint | One place for request shape checks. Domain rules stay in services. |
 | Tests | **Vitest** (domain unit tests) + **supertest** against a real Postgres (integration and concurrency tests) | The concurrency guarantees (gapless numbers, OT slot) can only be proven against a real DB. |
-| Monorepo | **npm workspaces**: `apps/web`, `apps/api`, `packages/domain` | One repo, one install, and pure calculation code shared by the UI preview and the authoritative server. |
+| Monorepo | One repo, two packages: `client/`, `server/` (root `package.json` has convenience scripts only) | Each side installs, builds and deploys on its own. |
 | Architecture | **Modular monolith** | One deployable, one DB and one transaction scope, so money and slot rules never need distributed transactions. The code is still split by business module. |
 
 **Money:** integer **paise** (`BIGINT`) everywhere. Never floats. Formatting happens in the UI only.
@@ -28,30 +38,30 @@
 
 ```
 eye-emr/
-├─ apps/
-│  ├─ api/                    Express app (modular monolith)
-│  │  ├─ src/
-│  │  │  ├─ platform/         db pool + withTx, auth, rbac, cache, audit, errors, no-store, request-id, logger
-│  │  │  ├─ modules/
-│  │  │  │  ├─ auth/          routes · service
-│  │  │  │  ├─ patients/      registration, history, allergies
-│  │  │  │  ├─ visits/        visit create, queue board, overview, stage transitions
-│  │  │  │  ├─ optometry/     complaints, vision, glass Rx, IOP
-│  │  │  │  ├─ doctor/        diagnosis, medicines + allergy check, orders, surgery advice, review, sign
-│  │  │  │  ├─ counselling/   dashboard, surgery booking, estimate, OT slots
-│  │  │  │  ├─ billing/       advance receipts, bills, lines, payments, numbering
-│  │  │  │  └─ masters/       services, rate list, packages, complaints, medicines (+ cache)
-│  │  │  └─ app.js / server.js
-│  │  ├─ migrations/          001_init.sql, 002_…
-│  │  ├─ seed/                seed.js (reads eye-emr-seed.json)
-│  │  └─ test/
-│  └─ web/                    React + Vite
-│     └─ src/ consoles/{front-office,optometrist,doctor,counselor,billing,admin}, shared/ (frame, type-ahead, api client)
-├─ packages/
-│  └─ domain/                 pure functions: nearRx, correctedIop, durationToStartDate, reviewDate,
-│                             nextWorkingDay, lineNet, estimate, autoAdjust, payModesValid, formatBillNo, age↔dob
-├─ .env.example
-├─ render.yaml
+├─ server/                       Express app (modular monolith)
+│  ├─ migrations/                001_auth_users_roles_audit.sql, 002_…   (forward-only)
+│  ├─ seed/eye-emr-seed.json     assessment seed (synthetic)
+│  ├─ src/
+│  │  ├─ config/env.js           zod-validated env
+│  │  ├─ platform/               db (pool, withTx, migrator), auth (JWT, authenticate, authorize, roles),
+│  │  │                          audit, http (errors, request-id, no-store, validation), logger, cache (Step 7)
+│  │  ├─ domain/                 pure calculations (Step 3+): nearRx, correctedIop, durations, nextWorkingDay, pricing, numbering
+│  │  ├─ modules/
+│  │  │  ├─ auth/ users/ consoles/ health/      ← Step 1
+│  │  │  ├─ patients/            registration, history, allergies
+│  │  │  ├─ visits/              visit create, queue board, overview, stage transitions
+│  │  │  ├─ optometry/           complaints, vision, glass Rx, IOP
+│  │  │  ├─ doctor/              diagnosis, medicines + allergy check, orders, surgery advice, review, sign
+│  │  │  ├─ counselling/         dashboard, surgery booking, estimate, OT slots
+│  │  │  ├─ billing/             advance receipts, bills, lines, payments, numbering
+│  │  │  └─ masters/             services, rate list, packages, complaints, medicines (+ cache)
+│  │  ├─ seed/                   loader + CLI
+│  │  └─ app.js / server.js
+│  └─ test/                      unit + integration (real Postgres)
+├─ client/                       React + Vite
+│  └─ src/ api/ auth/ components/ consoles/ pages/ styles/
+├─ docker-compose.yml            local Postgres (dev + test DBs)
+├─ render.yaml                   API web service + static site
 ├─ PLAN.md · README.md
 ```
 
@@ -78,10 +88,11 @@ flowchart LR
     QB[Queue board<br/>polls every 5s]
   end
 
-  subgraph Render["Render free web service (single Node instance)"]
-    STATIC[Express static<br/>serves Vite build]
+  STATIC["Render static site (client/)<br/>Vite build + SPA rewrite"]
+
+  subgraph Render["Render free web service: server/ (single Node instance)"]
     subgraph API["Express API /api"]
-      MW["Middleware chain:<br/>request-id → auth (JWT) → RBAC policy<br/>→ zod validate → no-store on patient/visit/bill"]
+      MW["Middleware chain:<br/>request-id → CORS allow-list → authenticate (Bearer JWT)<br/>→ authorize (RBAC) → zod validate → no-store"]
       subgraph Modules["Domain modules (modular monolith)"]
         M1[patients]
         M2[visits + queue]
@@ -91,7 +102,7 @@ flowchart LR
         M6[billing]
         M7[masters]
       end
-      DOM[["packages/domain<br/>pure calculations"]]
+      DOM[["server/src/domain<br/>pure calculations"]]
       CACHE[(In-process master cache<br/>X-Cache HIT/MISS<br/>invalidate on write)]
       AUDIT[Audit writer<br/>same transaction]
     end
@@ -99,8 +110,8 @@ flowchart LR
 
   DB[(Neon PostgreSQL<br/>constraints · row locks · partial unique indexes)]
 
-  Browser -- "HTTPS, same origin, JWT cookie" --> STATIC
-  Browser -- "fetch /api/*" --> MW --> Modules
+  Browser -- "HTTPS, static files" --> STATIC
+  Browser -- "fetch API_URL/api/* (CORS)" --> MW --> Modules
   Modules --> DOM
   M7 <--> CACHE
   M4 & M5 & M6 -. read masters .-> CACHE
@@ -318,8 +329,8 @@ All under `/api`. JSON in and out.
 ### Platform / Auth
 | Method | Path | Roles | Notes |
 |---|---|---|---|
-| GET | `/health` | public | DB ping; used to wake Render |
-| POST | `/auth/login` | public | `{username,password}` → cookie + token, `role`, `landing` |
+| GET | `/health` *(root, not under /api)* | public | DB ping; used to wake Render |
+| POST | `/auth/login` | public | `{username,password}` → `{token, expiresAt, user{role, console}}` |
 | POST | `/auth/logout` | All | |
 | GET | `/auth/me` | All | user, role, allowed consoles (drives nav) |
 
@@ -490,12 +501,12 @@ If time runs short I cut **polish before rules, and never a server-side integrit
 | Piece | Where | How |
 |---|---|---|
 | **Database** | **Neon Postgres** (free) | One project, `main` branch. `DATABASE_URL` uses the **pooled** connection string with `sslmode=require`. A separate Neon branch serves as the test DB if needed. |
-| **Backend** | **Render free web service** (Node) | Build: `npm ci && npm run build -w apps/web`. Pre-deploy / start: `npm run migrate -w apps/api && node apps/api/src/server.js`. Migrations are idempotent and run on every deploy. Seed is run once manually (`npm run seed`) and is safe to re-run. Auto-deploy on push to `main`. |
-| **Frontend** | **Served by the same Express service** from `apps/web/dist` (SPA fallback to `index.html`) | Same origin, so **no CORS**, the httpOnly cookie works in a private window, and there's one URL to test. Vite dev server proxies `/api` locally. *(Fallback if the build is slow: Vite app on Netlify / Cloudflare Pages with `VITE_API_URL` + CORS allow-list.)* |
+| **Backend** | **Render free web service** (`rootDir: server`) | Build: `npm ci --omit=dev`. Start: `npm run migrate && npm start` (free plan has no pre-deploy hook; migrations are idempotent, checksum-guarded and advisory-locked). Seed is run once from a laptop against Neon (`npm run seed`) and is safe to re-run. Auto-deploy on push to `main`. |
+| **Frontend** | **Render free static site** (`rootDir: client`) | `npm ci && npm run build` → `dist/`, SPA rewrite to `index.html`. `VITE_API_URL` = API origin (set at build). The API allows exactly that origin via `CORS_ORIGINS`. Locally the Vite dev server proxies `/api`, so there's no CORS in development. |
 | **Cache** | In-process | Acceptable because Render free runs **one instance**, as the brief says. Keys are versioned per master (`services:v{n}:…`) so a later swap to Upstash Redis is mechanical. |
-| **Secrets** | Render env vars | `DATABASE_URL`, `JWT_SECRET`, `SEED_PASSWORD_<ROLE>` or one `SEED_PASSWORD`, `TZ=Asia/Kolkata`. `.env.example` is committed; `.env` is git-ignored. |
+| **Secrets** | Render env vars | `DATABASE_URL`, `JWT_SECRET` (generated by Render), `CORS_ORIGINS`; `SEED_PASSWORD` only where the seed runs. `.env.example` is committed; `.env` is git-ignored. |
 | **Config as code** | `render.yaml` blueprint | Reproducible service definition. |
-| **Warm-up** | `GET /api/health` before the demo and evaluator run | Render free sleeps after inactivity. |
+| **Warm-up** | `GET /health` before the demo and evaluator run | Render free sleeps after inactivity. |
 
 Live checklist (from the brief):
 - env vars set on the host
@@ -509,9 +520,9 @@ Live checklist (from the brief):
 ## 8. Assumptions and design decisions where the brief is unclear
 
 ### Data and seed
-1. **`eye-emr-seed.json` is not in the workspace yet.** The ERD above is a sketch. Table and column names will follow the seed's shape (users, doctors, masters, rate list, packages, holidays, theatres/slots, pay modes, bed categories). Nothing beyond the brief and seed will be invented.
-2. **"Seven seeded users" for six roles.** Roles and usernames come from the seed. Passwords come from env and are hashed at seed time.
-3. **Bed categories differ between the brief's text (General/Twin/Private/Deluxe) and Screen 12 (General/Semi-Pvt/Private/Semi-Deluxe/Deluxe).** Use whatever the seed defines.
+1. ~~Seed file missing~~ **Resolved:** the seed is in `server/seed/`. Money in it is whole rupees; the loaders convert to paise. Packages (MICS, SICS, TRAB) are **services with `type: PACKAGE`** and per-bed-category rates, so they share the rate list; no separate package-rate table is needed.
+2. ~~Seven users for six roles~~ **Resolved:** two counselors (`counselor1`, `counselor2`), which suits the evaluator's simultaneous OT-booking probe. The seed holds no passwords: every user gets `SEED_PASSWORD`, stored as a bcrypt hash.
+3. ~~Bed categories~~ **Resolved:** the seed defines GENERAL / TWIN / PRIVATE / DELUXE, matching the brief's text, not Screen 12.
 4. **Single branch, single bill series `OP`, receipt series `AR`.** Multi-branch is out of scope. FY is derived from the IST date: Apr–Mar → `26-27`.
 5. **UHID format** isn't specified. It will be generated from a Postgres sequence, e.g. `UH` + zero-padded number (gaps are fine for UHID, unlike bill numbers), unless the seed shows a format.
 
@@ -529,7 +540,7 @@ Live checklist (from the brief):
    - A medicine whose salt matches a patient allergy is stored with `allergy_clash = true`.
    - Sign is rejected while any active clash lacks an `override_reason`. Replace soft-deletes the row and adds the new medicine (re-checked).
    - NKDA and salt allergies are mutually exclusive.
-10. **Clinical calculations are authoritative on the server.** The UI previews them using the same `packages/domain` functions. Out-of-range values are **flagged, not blocked**, per the brief (Sph ±30, Cyl ±10, Axis 0–180, IOP 0–80, CCT 300–800).
+10. **Clinical calculations are authoritative on the server.** The API returns the computed values; any UI preview mirrors `server/src/domain` and is never trusted. Out-of-range values are **flagged, not blocked**, per the brief (Sph ±30, Cyl ±10, Axis 0–180, IOP 0–80, CCT 300–800).
 11. **Duration → start date** uses calendar arithmetic (months via date add, not 30 days). A computed start date in the future is rejected.
 
 ### Counselling
@@ -587,6 +598,7 @@ Live checklist (from the brief):
 
 ## Cut log (filled in during the build)
 
-| Time | Step | What was cut | Why |
+| Time | Step | What was cut / deferred | Why |
 |---|---|---|---|
-| | | | |
+| Step 1 | 1 | Shared clinical frame (patient banner + alert chips, stage bar + save indicator, section list) deferred to Step 3. Step 1 ships the app bar + role nav only. | The frame needs patient and visit data that only exist from Step 2/3. Building it empty would be untestable. |
+| Step 1 | 1 | Seed loads **users only**. Other sections (masters, rates, holidays, OT slots…) load in the step that creates their tables; `npm run seed` prints what it deferred. | Step 1 schema is limited to auth, users, roles and audit. |

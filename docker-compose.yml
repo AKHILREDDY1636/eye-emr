@@ -1,0 +1,22 @@
+# Local development database only. Production uses Neon.
+# The credentials below are for this throwaway local container and nothing else.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: emr
+      POSTGRES_PASSWORD: emr_local_dev
+      POSTGRES_DB: eye_emr
+    ports:
+      - "5433:5432" # 5433 avoids clashing with any Postgres already on 5432
+    volumes:
+      - eye_emr_pg:/var/lib/postgresql/data
+      - ./docker/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emr -d eye_emr"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  eye_emr_pg:

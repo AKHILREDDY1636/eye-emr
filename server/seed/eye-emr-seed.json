@@ -1,0 +1,123 @@
+{
+  "meta": {
+    "name": "Techdome Eye EMR synthetic seed",
+    "version": 1,
+    "note": "Synthetic data only. Money values are whole rupees (seed script converts to paise). Passwords are NOT stored here: the seed script sets every user's password from the SEED_PASSWORD environment variable.",
+    "timezone": "Asia/Kolkata",
+    "branch": { "code": "HYD", "name": "Techdome Eye Hospital, Hyderabad" }
+  },
+
+  "users": [
+    { "username": "frontoffice", "fullName": "Priya Sharma", "role": "FRONT_OFFICE" },
+    { "username": "optom", "fullName": "Kiran Reddy", "role": "OPTOMETRIST" },
+    { "username": "arjun.rao", "fullName": "Dr. Arjun Rao", "role": "DOCTOR" },
+    { "username": "counselor1", "fullName": "Meena Iyer", "role": "COUNSELOR" },
+    { "username": "counselor2", "fullName": "Rahul Verma", "role": "COUNSELOR" },
+    { "username": "billing", "fullName": "Suresh Babu", "role": "BILLING" },
+    { "username": "admin", "fullName": "System Admin", "role": "ADMIN" }
+  ],
+
+  "bedCategories": [
+    { "code": "GENERAL", "name": "General", "sort": 1 },
+    { "code": "TWIN", "name": "Twin", "sort": 2 },
+    { "code": "PRIVATE", "name": "Private", "sort": 3 },
+    { "code": "DELUXE", "name": "Deluxe", "sort": 4 }
+  ],
+
+  "holidays": [
+    { "date": "2026-12-25", "name": "Christmas" },
+    { "date": "2027-01-26", "name": "Republic Day" },
+    { "date": "2027-03-04", "name": "Holi" },
+    { "date": "2027-08-15", "name": "Independence Day" }
+  ],
+
+  "theatres": ["OT-1", "OT-2"],
+  "otSlots": ["08:00", "08:30", "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30",
+              "14:00", "14:30", "15:00", "15:30", "16:00", "16:30"],
+
+  "billSeries": { "bill": "OP", "advanceReceipt": "AR" },
+  "payModes": ["CASH", "UPI", "CARD", "CHEQUE", "NEFT"],
+  "payors": ["SELF"],
+  "anaesthesiaTypes": ["Topical", "Local (peribulbar)", "Local (retrobulbar)", "General"],
+  "operationTypes": ["Elective", "Emergency"],
+
+  "services": [
+    { "code": "CONS", "name": "Consultation", "department": "OPD", "category": "Consultation", "type": "OPD",
+      "eyeRelated": false, "rateEditable": false, "maxDiscountPct": 0,
+      "rates": { "GENERAL": 500, "TWIN": 500, "PRIVATE": 500, "DELUXE": 500 } },
+    { "code": "OCT", "name": "OCT Retina", "department": "Investigation", "category": "Imaging", "type": "OPD",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 2500, "TWIN": 2500, "PRIVATE": 2500, "DELUXE": 2500 } },
+    { "code": "HFA", "name": "Visual Field (HFA)", "department": "Investigation", "category": "Perimetry", "type": "OPD",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 1200, "TWIN": 1200, "PRIVATE": 1200, "DELUXE": 1200 } },
+    { "code": "ASCAN", "name": "A-Scan Biometry", "department": "Investigation", "category": "Biometry", "type": "OPD",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 800, "TWIN": 800, "PRIVATE": 800, "DELUXE": 800 } },
+    { "code": "BSCAN", "name": "B-Scan Ultrasound", "department": "Investigation", "category": "Imaging", "type": "OPD",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 1000, "TWIN": 1000, "PRIVATE": 1000, "DELUXE": 1000 } },
+    { "code": "FUNDUS", "name": "Fundus Photography", "department": "Investigation", "category": "Imaging", "type": "OPD",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 700, "TWIN": 700, "PRIVATE": 700, "DELUXE": 700 } },
+    { "code": "TOPO", "name": "Corneal Topography", "department": "Investigation", "category": "Imaging", "type": "OPD",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 1500, "TWIN": 1500, "PRIVATE": 1500, "DELUXE": 1500 } },
+    { "code": "MICS", "name": "MICS Cataract with IOL", "department": "Surgery", "category": "Cataract Package", "type": "PACKAGE",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 35000, "TWIN": 42000, "PRIVATE": 48000, "DELUXE": 55000 } },
+    { "code": "SICS", "name": "SICS Cataract with IOL", "department": "Surgery", "category": "Cataract Package", "type": "PACKAGE",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 10,
+      "rates": { "GENERAL": 20000, "TWIN": 25000, "PRIVATE": 30000, "DELUXE": 36000 } },
+    { "code": "TRAB", "name": "Trabeculectomy", "department": "Surgery", "category": "Glaucoma Package", "type": "PACKAGE",
+      "eyeRelated": true, "rateEditable": false, "maxDiscountPct": 5,
+      "rates": { "GENERAL": 28000, "TWIN": 33000, "PRIVATE": 38000, "DELUXE": 45000 } }
+  ],
+
+  "complaints": [
+    { "name": "Vision fluctuation", "eyeRelated": true, "isDefault": false },
+    { "name": "Blurry vision for distance", "eyeRelated": true, "isDefault": true },
+    { "name": "Blurry vision for near", "eyeRelated": true, "isDefault": true },
+    { "name": "Diminished vision", "eyeRelated": true, "isDefault": false },
+    { "name": "Redness", "eyeRelated": true, "isDefault": true },
+    { "name": "Watering", "eyeRelated": true, "isDefault": true },
+    { "name": "Itching", "eyeRelated": true, "isDefault": false },
+    { "name": "Eye pain", "eyeRelated": true, "isDefault": false },
+    { "name": "Foreign body sensation", "eyeRelated": true, "isDefault": false },
+    { "name": "Floaters", "eyeRelated": true, "isDefault": false },
+    { "name": "Headache", "eyeRelated": false, "isDefault": false }
+  ],
+
+  "diagnoses": [
+    { "name": "Myopia", "icd": "H52.1", "eyeRelated": true },
+    { "name": "Hypermetropia", "icd": "H52.0", "eyeRelated": true },
+    { "name": "Astigmatism", "icd": "H52.2", "eyeRelated": true },
+    { "name": "Presbyopia", "icd": "H52.4", "eyeRelated": true },
+    { "name": "Senile cataract", "icd": "H25.9", "eyeRelated": true },
+    { "name": "Primary open-angle glaucoma", "icd": "H40.1", "eyeRelated": true },
+    { "name": "Acute atopic conjunctivitis", "icd": "H10.1", "eyeRelated": true },
+    { "name": "Essential hypertension", "icd": "I10", "eyeRelated": false }
+  ],
+
+  "medicines": [
+    { "name": "Moxifloxacin 0.5% eye drops", "salt": "Moxifloxacin", "eyeRelated": true, "defaultDose": "1 drop 4 times a day x 7 days", "isDefault": true },
+    { "name": "Moxifloxacin + Dexamethasone eye drops", "salt": "Moxifloxacin + Dexamethasone", "eyeRelated": true, "defaultDose": "1 drop 4 times a day x 7 days", "isDefault": false },
+    { "name": "Ciprofloxacin 0.3% eye drops", "salt": "Ciprofloxacin", "eyeRelated": true, "defaultDose": "1 drop 4 times a day x 5 days", "isDefault": true },
+    { "name": "Carboxymethylcellulose 0.5% eye drops", "salt": "Carboxymethylcellulose", "eyeRelated": true, "defaultDose": "1 drop 4 times a day", "isDefault": true },
+    { "name": "Timolol 0.5% eye drops", "salt": "Timolol", "eyeRelated": true, "defaultDose": "1 drop twice a day", "isDefault": false },
+    { "name": "Prednisolone acetate 1% eye drops", "salt": "Prednisolone", "eyeRelated": true, "defaultDose": "1 drop 4 times a day, taper", "isDefault": false },
+    { "name": "Paracetamol 500 mg tablet", "salt": "Paracetamol", "eyeRelated": false, "defaultDose": "1 tablet when needed, max 3 a day", "isDefault": false }
+  ],
+
+  "historyOptions": {
+    "OCULAR": ["Spectacle use", "Contact lens use", "Previous eye surgery", "Eye injury", "Amblyopia"],
+    "SYSTEMIC": ["Diabetes", "Hypertension", "Asthma", "Thyroid disorder", "Heart disease"],
+    "FAMILY": ["Glaucoma", "Diabetes", "Myopia", "Retinal detachment"]
+  },
+  "familyRelations": ["Father", "Mother", "Sibling", "Grandparent", "Child"],
+
+  "notes": {
+    "evaluatorDataEnteredLive": "Patient Ajay Kumar, his visit, Glass Rx, IOP, allergy (Moxifloxacin), orders, booking and bills are created during the evaluator run, not seeded.",
+    "addedLiveNotSeeded": ["Complaint 'Photophobia' (evaluator step 27)", "Service with code 'oct' (evaluator step 26, must be rejected)"]
+  }
+}

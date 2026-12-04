@@ -1,0 +1,56 @@
+# Render Blueprint: API (free web service) + frontend (free static site).
+# Database: Neon Postgres, created separately; paste its pooled URL into
+# DATABASE_URL in the Render dashboard (sync: false = never stored in git).
+services:
+  - type: web
+    name: eye-emr-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    # Free plan has no pre-deploy hook, so migrations run before start.
+    # They are idempotent, checksum-guarded and lock-protected.
+    startCommand: npm run migrate && npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20.19.6"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_TTL
+        value: 8h
+      - key: CORS_ORIGINS
+        sync: false # e.g. https://eye-emr-web.onrender.com
+
+  - type: web
+    name: eye-emr-web
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20.19.6"
+      - key: VITE_API_URL
+        sync: false # e.g. https://eye-emr-api.onrender.com
+    routes:
+      # Single-page app: every path serves index.html, React Router takes over.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer

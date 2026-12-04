@@ -1,0 +1,19 @@
+{
+  "name": "eye-emr",
+  "private": true,
+  "description": "Techdome Eye EMR: client/ (React + Vite) and server/ (Express + pg). Each folder has its own package.json and lockfile so each deploys on its own.",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "install:all": "npm --prefix server ci && npm --prefix client ci",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "migrate": "npm --prefix server run migrate",
+    "seed": "npm --prefix server run seed",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "test": "npm --prefix server test",
+    "build": "npm --prefix client run build"
+  }
+}
