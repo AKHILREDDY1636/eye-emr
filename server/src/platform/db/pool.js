@@ -9,6 +9,12 @@ import pg from 'pg';
 import { loadDbConfig } from '../../config/env.js';
 import { logger } from '../logger.js';
 
+// DATE columns come back as 'YYYY-MM-DD' strings, never JS Date objects.
+// A JS Date is a UTC instant, so a calendar date like 2026-12-04 would be
+// shifted by the process time zone and could print as the 3rd.
+const PG_DATE_OID = 1082;
+pg.types.setTypeParser(PG_DATE_OID, (value) => value);
+
 let pool;
 
 export function getPool() {

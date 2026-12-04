@@ -4,6 +4,8 @@ import LoginPage from './pages/LoginPage.jsx';
 import ConsolePage from './pages/ConsolePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import AppShell from './components/AppShell.jsx';
+import QueuePage from './pages/QueuePage.jsx';
+import OverviewPage from './pages/OverviewPage.jsx';
 
 function RequireAuth({ children }) {
   const { user, status } = useAuth();
@@ -11,6 +13,12 @@ function RequireAuth({ children }) {
   if (!user) return <Navigate to="/login" replace />;
   return children;
 }
+
+const Protected = ({ children }) => (
+  <RequireAuth>
+    <AppShell>{children}</AppShell>
+  </RequireAuth>
+);
 
 function Home() {
   const { user, status } = useAuth();
@@ -26,13 +34,13 @@ export default function App() {
       <Route
         path="/console/:consoleKey"
         element={
-          <RequireAuth>
-            <AppShell>
-              <ConsolePage />
-            </AppShell>
-          </RequireAuth>
+          <Protected>
+            <ConsolePage />
+          </Protected>
         }
       />
+      <Route path="/queue" element={<Protected><QueuePage /></Protected>} />
+      <Route path="/visits/:visitId/overview" element={<Protected><OverviewPage /></Protected>} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );

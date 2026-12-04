@@ -1,15 +1,6 @@
 // Display copy for each role's Step 1 dashboard: what the console is for and
 // which assessment step builds it. Placeholder text only, no features yet.
 export const CONSOLE_INFO = {
-  'front-office': {
-    summary: 'Register patients, create OPD visits and watch the live queue.',
-    upcoming: [
-      ['Patient registration (UHID, age ↔ DOB, duplicate warning)', 2],
-      ['OPD visit (one per patient per day)', 2],
-      ['Live queue board', 2],
-      ['Patient overview: visit journey', 2],
-    ],
-  },
   optometrist: {
     summary: 'Complaints, history and allergy, vision, Glass Rx and IOP.',
     upcoming: [

@@ -8,6 +8,10 @@ import { Link, useParams } from 'react-router';
 import { api } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { CONSOLE_INFO } from '../consoles/consoles.js';
+import FrontOfficeConsole from '../consoles/front-office/FrontOfficeConsole.jsx';
+
+// Consoles that are built so far; the rest show their Step 1 placeholder.
+const BUILT = { 'front-office': FrontOfficeConsole };
 
 export default function ConsolePage() {
   const { consoleKey } = useParams();
@@ -15,8 +19,10 @@ export default function ConsolePage() {
   const ownConsole = user.console.key === consoleKey;
   const [access, setAccess] = useState({ state: 'checking' });
 
+  const Built = BUILT[consoleKey];
+
   useEffect(() => {
-    if (!ownConsole) return;
+    if (!ownConsole || Built) return;
     const ctrl = new AbortController();
     setAccess({ state: 'checking' });
     api(`/api/consoles/${consoleKey}`, { signal: ctrl.signal })
@@ -25,9 +31,9 @@ export default function ConsolePage() {
         if (err.name !== 'AbortError') setAccess({ state: 'error', message: err.message });
       });
     return () => ctrl.abort();
-  }, [consoleKey, ownConsole]);
+  }, [consoleKey, ownConsole, Built]);
 
-  if (!ownConsole || !CONSOLE_INFO[consoleKey]) {
+  if (!ownConsole || (!Built && !CONSOLE_INFO[consoleKey])) {
     return (
       <section className="card">
         <h1>Not available for your role</h1>
@@ -40,6 +46,8 @@ export default function ConsolePage() {
       </section>
     );
   }
+
+  if (Built) return <Built />;
 
   const info = CONSOLE_INFO[consoleKey];
   return (

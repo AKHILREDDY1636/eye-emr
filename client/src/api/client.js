@@ -8,11 +8,12 @@ const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 const TOKEN_KEY = 'eye-emr.token';
 
 export class ApiError extends Error {
-  constructor(status, code, message, requestId) {
+  constructor(status, code, message, requestId, details) {
     super(message);
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.details = details; // validation issues, or e.g. duplicate-patient candidates
   }
 }
 
@@ -46,7 +47,7 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     const e = data?.error ?? {};
     // A 401 on anything except the login call itself means the session is gone.
     if (res.status === 401 && path !== '/api/auth/login') onUnauthorized();
-    throw new ApiError(res.status, e.code ?? 'HTTP_ERROR', e.message ?? `Request failed (${res.status})`, e.requestId);
+    throw new ApiError(res.status, e.code ?? 'HTTP_ERROR', e.message ?? `Request failed (${res.status})`, e.requestId, e.details);
   }
   return data;
 }

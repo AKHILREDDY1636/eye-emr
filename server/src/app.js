@@ -18,6 +18,9 @@ import { authenticate as makeAuthenticate } from './platform/auth/middleware.js'
 import { healthRouter } from './modules/health/health.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { consolesRouter } from './modules/consoles/consoles.routes.js';
+import { patientsRouter } from './modules/patients/patients.routes.js';
+import { doctorsRouter } from './modules/users/doctors.routes.js';
+import { queueRouter, visitsRouter } from './modules/visits/visits.routes.js';
 
 export function corsOptions(allowedOrigins) {
   const allowed = new Set(allowedOrigins);
@@ -52,6 +55,10 @@ export function createApp(config) {
   api.use('/auth', authRouter(config, { authenticate }));
   api.use(authenticate);
   api.use('/consoles', consolesRouter());
+  api.use('/patients', patientsRouter());
+  api.use('/doctors', doctorsRouter());
+  api.use('/visits', visitsRouter());
+  api.use('/queue', queueRouter());
   app.use('/api', api);
 
   app.use(notFoundHandler);

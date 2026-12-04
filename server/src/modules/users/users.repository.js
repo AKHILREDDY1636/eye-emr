@@ -50,3 +50,25 @@ export async function upsertSeedUser(db, { username, fullName, role, passwordHas
   );
   return rows[0];
 }
+
+/** Active doctors, for the OPD visit form. */
+export async function listActiveDoctors(db) {
+  const { rows } = await db.query(
+    `SELECT id, full_name AS "fullName"
+       FROM app_user
+      WHERE role_code = 'DOCTOR' AND is_active AND deleted_at IS NULL
+      ORDER BY full_name`,
+  );
+  return rows;
+}
+
+/** The user if they are an active DOCTOR, else null. */
+export async function findActiveDoctor(db, id) {
+  const { rows } = await db.query(
+    `SELECT id, full_name AS "fullName"
+       FROM app_user
+      WHERE id = $1 AND role_code = 'DOCTOR' AND is_active AND deleted_at IS NULL`,
+    [id],
+  );
+  return rows[0] ?? null;
+}

@@ -2,7 +2,9 @@
 
 An outpatient Eye EMR with six role consoles sharing one patient and visit record. It is built step by step against the Techdome assessment brief; see [PLAN.md](PLAN.md) for the plan, the ERD, the endpoint list and the cut log.
 
-**Status: Step 1 (platform) gate verified live (4 Dec 2026).** Login, roles, RBAC, audit log, migrations, seed, health check and a placeholder dashboard per role all work on the live URLs. No console features yet (Steps 2–7).
+**Status:**
+- **Step 1 (platform):** gate verified live (4 Dec 2026). Login, roles, RBAC, audit log, migrations, seed and health check.
+- **Step 2 (front office):** registration with UHID and duplicate warning, idempotent OPD visit, live queue board, visit Overview. Other consoles still show their placeholder (Steps 3–7).
 
 | | |
 |---|---|
@@ -180,6 +182,13 @@ Render's free instance sleeps when idle, so call `/health` before a demo.
   - A transaction-level advisory lock makes concurrent deploys safe, including through Neon's pooler.
   - A checksum refuses to run if an applied file was edited.
 
+## How Step 2 rules are enforced
+
+- **One visit per patient per day:** `UNIQUE (patient_id, visit_date)` plus `INSERT … ON CONFLICT DO NOTHING`. Tested with 5 parallel requests, which produce exactly one row.
+- **"Today":** always the Asia/Kolkata date, and `DATE` columns travel as `YYYY-MM-DD` strings.
+- **UHIDs:** a sequence-backed DB default (`UH000001`), which widens and never truncates.
+- **Every write:** one transaction and one `audit_log` row. Search terms, names and phone numbers never appear in URLs or logs.
+
 ## API so far
 
 | Method | Path | Access |
@@ -189,3 +198,9 @@ Render's free instance sleeps when idle, so call `/health` before a demo.
 | GET | `/api/auth/me` | any signed-in user |
 | POST | `/api/auth/logout` | any signed-in user (records the event; client drops the token) |
 | GET | `/api/consoles/{front-office,optometrist,doctor,counselor,billing,admin}` | only the matching role (else 403) |
+| POST | `/api/patients` | FRONT_OFFICE. `{firstName, lastName?, gender: M/F/O, dob \| age, mobile, confirmDuplicate?}` → `201 {patient}` with `uhid`, `age`; `409 DUPLICATE_PATIENT_WARNING` with candidates |
+| POST | `/api/patients/search` | FRONT_OFFICE. `{q}` (UHID, mobile or name; POST keeps it out of URLs) |
+| GET | `/api/doctors` | FRONT_OFFICE. Active doctors for the visit form |
+| POST | `/api/visits` | FRONT_OFFICE. `{patientId, doctorId}` → `201 {visit, created:true}`, or `200 {visit, created:false}` if today's visit exists |
+| GET | `/api/queue` | all roles. Today's (IST) visits grouped by stage with waiting minutes |
+| GET | `/api/visits/:id/overview` | all roles except ADMIN. Patient, visit, journey (time + user per stage), alerts |

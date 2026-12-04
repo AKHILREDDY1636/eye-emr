@@ -16,6 +16,9 @@ export default function AppShell({ children }) {
           <NavLink to={user.console.path} className="navlink">
             {user.console.title}
           </NavLink>
+          <NavLink to="/queue" className="navlink">
+            Queue
+          </NavLink>
         </nav>
         <div className="userbox">
           <span>{user.fullName}</span>
