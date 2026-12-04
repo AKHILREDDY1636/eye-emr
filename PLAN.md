@@ -452,6 +452,7 @@ Check-ins happen at ~1:05 and ~2:50.
 |---|---|---|
 | 0 | ✅ Complete | `PLAN.md` pushed (commit `57b848a`). |
 | 1 | ✅ **Complete, verified live 4 Dec 2026** | Frontend https://eye-emr.vercel.app · API https://eye-emr.onrender.com/health (`db: ok`). Neon migrated and seeded; all 7 seeded users log in and land on their own console; cross-role console calls return 403; CORS allows only the Vercel origin; `/api` responses carry `Cache-Control: no-store`. Auto-deploy on push: Vercel (frontend) + Render (API, migrates on start). 76 server tests green. Shared clinical frame deferred to Step 3 (see cut log). |
+| 4A | ✅ Doctor backend built and tested locally (UI is Step 4B) | Evaluator steps 9–12 via the API: Myopia without eye → 422; Moxifloxacin with a Moxifloxacin allergy → saved with clash, sign → 422 ALLERGY_CLASH; Replace with Ciprofloxacin; OCT Retina BE; MICS LE Routine; review 1 M; sign → COUNSELOR; Rx; any write after sign → 409 VISIT_SIGNED. 158 server tests green (incl. concurrent signs, concurrent primary diagnosis, trigger on every new child table). |
 | 3 | ✅ **Optometrist console complete**, evaluator steps 3–8 passed locally in Chrome (3 consecutive runs, 33 checks each); verify on the live URL after deploy | Step 6: Near AUTO Plano/−0.50×180 and +3.50/−0.75×90 (cyan). Step 7: corrected IOP 16.0/24.0; Sph +35 flagged and saved. Step 8: hard refresh loses nothing, Complete & send → DOCTOR on the queue board. Also verified: 8 Rx fields typed fast → 1 PUT; slow network → max 1 request in flight and the intermediate value skipped; offline → "Offline – will retry" then saved; a second tab's save → "Changed elsewhere — reload". |
 | 3B | ✅ Frame + complaints/history/allergy UI tested locally in Chrome | Evaluator steps 3–5 in the browser: type-ahead order, ↓ + Enter, duration `6` + `m`, site RE (blue), duplicate blocked, Headache row without site, Moxifloxacin → red banner chip. Offline write shows "Offline – will retry" and saves on reconnect; hard refresh keeps everything. Vision, Glass Rx, IOP and send-to-doctor UI are Step 3C. |
 | 3A | ✅ Backend built and tested locally (UI is Step 3B) | Evaluator steps 3–8 via the API: type-ahead order, start date, duplicate 409, Headache without site, allergy, Near AUTO, Sph +35 flagged, corrected IOP 16.0/24.0, persistence, send → DOCTOR, second send 409. 140 server tests green. Sign-lock enforced in the service and by a DB trigger (verified with the service check disabled). |
@@ -699,12 +700,45 @@ Live checklist (from the brief):
   - First saves everything pending. If anything can't be saved (offline, conflict, invalid value), the patient is **not** sent.
   - Then calls `send-to-doctor`. On success the stage bar moves to Doctor and the patient appears in DOCTOR on the queue board. A second click (or another tab) gets `STAGE_CHANGED` and just shows the current state.
 
+## Step 4A decisions (doctor backend)
+
+- **Migration 004** adds:
+  - `diagnosis_master`, `bed_category`, `service` (codes and names unique ignoring case and spaces, so `oct` = `OCT`), and `rate_list_item` (integer **paise**, `max_discount_pct` per service and bed category).
+  - The doctor's visit tables `diagnosis`, `visit_medicine`, `visit_order` and `surgery_advice`, each with the sign-lock trigger.
+  - Packages are services with `type = PACKAGE`.
+- **Seed:** diagnoses and bed categories are upserted.
+  - **Services and rates are insert-only.** Once loaded, the price list belongs to the admin (Step 7), and re-running the seed must never undo a price change.
+  - Seed rupees × 100 → paise, so MICS General ₹35,000 = 3,500,000.
+- **Eye rule** (§4) for diagnoses, medicines and orders: eye-related items need RE, LE or BE (`422 EYE_REQUIRED`); others must have none (`422 EYE_NOT_ALLOWED`). Surgery advice always needs an eye.
+- **Primary diagnosis:**
+  - The first one added is primary. A partial unique index allows one primary per visit.
+  - Adding takes the visit row `FOR UPDATE`, so concurrent adds still give exactly one primary (tested).
+  - Removing the primary promotes the earliest remaining diagnosis.
+- **Allergy check by salt** (shared `allergyClash`): the medicine's salt is split on "+" and compared case-insensitively with the patient's allergy salts, so "Moxifloxacin + Dexamethasone" clashes for a Moxifloxacin allergy.
+  - A clash is **saved** (red row) and returned as `{clash: true, salt}`.
+  - It blocks signing until the doctor **replaces** the medicine (DELETE, then add another) or **overrides** with a reason (≥ 5 chars), which is stored with the overriding user and the salt.
+  - Clashes are always recomputed against the **current** allergies, so an allergy recorded after prescribing still blocks signing (tested).
+  - Override is refused (`422 NO_CLASH`) for a medicine that doesn't clash.
+- **Orders:** non-PACKAGE services only (`422 PACKAGE_NOT_ORDERABLE`); duplicates per visit → 409. Billing will reference orders from bill lines and never update `visit_order`.
+- **Surgery advice:** one per visit, a PACKAGE service only, eye required, ROUTINE/URGENT. `advised_by` is the signed-in doctor. DELETE is soft, and a later PUT revives the row.
+- **Review date:** shared `reviewDate(today, n = 1, unit = 'W')`, with calendar maths (31 Jan + 1 M = 28 Feb). It is stored on `visit.review_date`, and the update itself refuses a signed visit.
+- **Sign:** one transaction with a fixed lock order, **patient FOR UPDATE → visit FOR UPDATE**, so it can't deadlock with allergy edits, which also lock the patient first.
+  1. The status must be DOCTOR: an optometrist hand-off that hasn't happened → `409 VISIT_NOT_READY`; already signed → `409 VISIT_SIGNED`.
+  2. Every medicine is re-checked against the current allergies; any unresolved clash → `422 ALLERGY_CLASH` with the list.
+  3. One conditional `UPDATE` sets SIGNED, `signed_at` and `signed_by`, and routes the visit: COUNSELOR if surgery was advised, else BILLING.
+  4. A stage-log row and an audit row with before/after are written.
+  - Two concurrent signs → exactly one succeeds (tested).
+- **Reads:**
+  - `GET /visits/:id/workup` now includes a `doctor` block: diagnoses, medicines with live clash/`blocking`, orders, surgery advice, review date and `unresolvedClashes`.
+  - `GET /visits/:id/rx` returns the printable prescription data, including the Glass Rx. Readers: DOCTOR, OPTOMETRIST, COUNSELOR, BILLING.
+
 ## Cut log (filled in during the build)
 
 | Time | Step | What was cut / deferred | Why |
 |---|---|---|---|
 | Step 1 | 1 | Shared clinical frame (patient banner + alert chips, stage bar + save indicator, section list) deferred to Step 3. Step 1 ships the app bar + role nav only. | The frame needs patient and visit data that only exist from Step 2/3. Building it empty would be untestable. |
 | Step 2 | 2 | Overview per-stage cards show time, owner and time-in-stage only; the per-stage clinical summary (findings, diagnosis, booking, bill) is added by Steps 3–6 as that data exists. `alerts` is an empty list until the allergy banner in Step 3. | No clinical data exists yet. |
+| Step 4A | 4 | No "examination findings" grid, templates, drawing or referral letters (Step 4 SKIP box). Sign doesn't require a diagnosis. | Not in the Step 4 build list; the brief doesn't make a diagnosis mandatory. |
 | Step 3C | 3 | IOP rows can't be edited or deleted (add-only); no "Copy RE → LE", no Auto-ref/PGP/retinoscopy tabs; vision has no "With CL" row. | Not in the Step 3 build list (Screen 5 SKIP box); add-only IOP matches the timed-reading model. |
 | Step 3C | 3 | Near AUTO is not flagged when the computed value is out of range (e.g. Sph +35 + Add 2 = +37); the distance value that causes it is. | §7 flags input values; flagging the derived value would double-report. |
 | Step 3B | 3 | On a SIGNED visit the UI makes history and allergy read-only too, although the API still allows them (they are patient-level). | Simplest correct-looking UI; editing allergy after signing belongs in the doctor/front-office flow later. |

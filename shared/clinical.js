@@ -75,3 +75,20 @@ export const EYE_SITES = ['RE', 'LE', 'BE', 'RE>LE', 'LE>RE', 'NA'];
 export const DISTANCE_VA = ['6/5', '6/6', '6/9', '6/12', '6/18', '6/24', '6/36', '6/60', '5/60', '4/60', '3/60', '2/60', '1/60', 'CF', 'HM', 'PL', 'NPL'];
 export const NEAR_VA = ['N5', 'N6', 'N8', 'N10', 'N12', 'N18', 'N24', 'N36', 'N48'];
 export const VISION_ROWS = ['unaided', 'pinhole', 'withGlasses', 'bcva'];
+
+/** 'Moxifloxacin + Dexamethasone' → ['Moxifloxacin', 'Dexamethasone']. */
+export const splitSalts = (salt) =>
+  String(salt ?? '')
+    .split('+')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+/**
+ * Allergy check by salt (§5: allergies are recorded by salt, so every brand
+ * containing it is caught). Returns the first of the medicine's salts that
+ * the patient is allergic to (case-insensitive), or null.
+ */
+export function allergyClash(medicineSalt, allergySalts) {
+  const allergic = new Set((allergySalts ?? []).map((s) => s.trim().toLowerCase()));
+  return splitSalts(medicineSalt).find((s) => allergic.has(s.toLowerCase())) ?? null;
+}

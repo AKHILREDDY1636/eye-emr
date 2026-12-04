@@ -27,7 +27,7 @@ describe('seed', () => {
     const { users, deferred } = await runSeed(seed, { password: TEST_PASSWORD, bcryptCost: 4 });
     expect(users).toHaveLength(7);
     expect(users.every((u) => u.inserted === false)).toBe(true);
-    expect(deferred.map((d) => d.section)).toContain('services');
+    expect(deferred.map((d) => d.section)).toContain('holidays');
     const { rows } = await db.query('SELECT count(*)::int AS n FROM app_user');
     expect(rows[0].n).toBe(7);
   });

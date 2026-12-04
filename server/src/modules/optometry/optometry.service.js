@@ -8,10 +8,14 @@ import { db, withTx } from '../../platform/db/pool.js';
 import { writeAudit } from '../../platform/audit/audit.repository.js';
 import { AppError, isUniqueViolation } from '../../platform/http/errors.js';
 import { todayIST, startDate } from '../../domain/dates.js';
-import { correctedIop, nearRx, rangeFlags } from '../../domain/clinical.js';
+import { correctedIop, rangeFlags } from '../../domain/clinical.js';
+import { toGlassRxDto } from './glass-rx.dto.js';
+
+export { toGlassRxDto };
 import { findComplaint } from '../masters/masters.repository.js';
 import { getPatient } from '../patients/patients.service.js';
 import { getPatientClinical } from '../patient-history/patient-history.service.js';
+import { getDoctorNotes } from '../doctor/doctor.service.js';
 import { assertVisitEditable, getVisitState } from '../visits/visits.service.js';
 import {
   findGlassRx,
@@ -32,24 +36,6 @@ const staleVersion = (currentVersion) =>
 
 // ── DTOs (computed values + flags; never stored) ─────────────────────────
 
-const EYES = ['re', 'le'];
-
-export function toGlassRxDto(row) {
-  if (!row) return { version: 0, re: emptyEye(), le: emptyEye(), flags: [] };
-  const override = row.near_override ?? {};
-  const dto = { version: row.version, updatedAt: row.updated_at, flags: [] };
-  for (const e of EYES) {
-    const dist = { sph: row[`${e}_sph`], cyl: row[`${e}_cyl`], axis: row[`${e}_axis`], add: row[`${e}_add`] };
-    const manual = override[e] ?? null;
-    dto[e] = { ...dist, near: manual ?? nearRx(dist), nearAuto: !manual };
-    dto.flags.push(...rangeFlags(dist, e));
-    if (manual) dto.flags.push(...rangeFlags(manual, `${e}.near`));
-  }
-  return dto;
-}
-
-const emptyEye = () => ({ sph: null, cyl: null, axis: null, add: null, near: null, nearAuto: true });
-
 export function toIopDto(row) {
   const reCorrected = correctedIop(row.reIop, row.reCct);
   const leCorrected = correctedIop(row.leIop, row.leCct);
@@ -69,13 +55,14 @@ export function toIopDto(row) {
 /** Everything the optometrist (and later the doctor's Snapshot) shows for a visit. */
 export async function getWorkup(visitId) {
   const visit = await getVisitState(visitId);
-  const [patient, clinical, complaints, vision, glass, iop] = await Promise.all([
+  const clinical = await getPatientClinical(visit.patientId);
+  const [patient, complaints, vision, glass, iop, doctor] = await Promise.all([
     getPatient(visit.patientId),
-    getPatientClinical(visit.patientId),
     listComplaints(db, visitId),
     findVision(db, visitId),
     findGlassRx(db, visitId),
     listIop(db, visitId),
+    getDoctorNotes(visitId, clinical.allergies),
   ]);
   return {
     visit: {
@@ -85,6 +72,8 @@ export async function getWorkup(visitId) {
       queueStage: visit.queueStage,
       version: visit.version,
       doctorName: visit.doctorName,
+      signedAt: visit.signedAt,
+      signedByName: visit.signedByName,
     },
     editable: visit.status !== 'SIGNED',
     patient,
@@ -94,6 +83,7 @@ export async function getWorkup(visitId) {
     vision: vision ?? { version: 0, data: {} },
     glassRx: toGlassRxDto(glass),
     iop: iop.map(toIopDto),
+    doctor, // diagnoses, medicines (clash vs current allergies), orders, surgeryAdvice, reviewDate
   };
 }
 

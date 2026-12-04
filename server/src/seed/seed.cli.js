@@ -25,6 +25,8 @@ try {
   }
   const fmt = (c) => `${c.inserted} new, ${c.updated} updated`;
   console.log(`[seed] complaints: ${fmt(masters.complaints)} · medicines: ${fmt(masters.medicines)} · settings: ${masters.settings.join(', ') || 'none'}`);
+  console.log(`[seed] diagnoses: ${fmt(masters.diagnoses)} · bed categories: ${fmt(masters.bedCategories)}`);
+  console.log(`[seed] services: ${masters.services.inserted} new, ${masters.services.existing} already present (kept) · rates added: ${masters.services.ratesInserted}`);
   if (deferred.length) {
     console.log('[seed] not loaded yet (their tables arrive in later steps):');
     for (const d of deferred) console.log(`  ${d.section.padEnd(17)} → ${d.loadedIn}`);

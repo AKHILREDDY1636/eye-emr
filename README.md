@@ -13,7 +13,10 @@ An outpatient Eye EMR with six role consoles sharing one patient and visit recor
   - IOP with corrected AUTO.
   - Auto-save with optimistic locking and offline retry.
   - Complete & send to Doctor.
-- Doctor, counselor, billing and admin consoles still show their placeholder (Steps 4–7).
+- **Step 4 (doctor), in progress:**
+  - Backend complete (4A): diagnosis, medicines with a server-side allergy check by salt (replace or override), investigation orders, surgery advice, review date, sign & lock with routing, and the printable Rx data.
+  - The doctor UI is Step 4B.
+- Counselor, billing and admin consoles still show their placeholder (Steps 5–7).
 
 | | |
 |---|---|
@@ -205,7 +208,7 @@ Render's free instance sleeps when idle, so call `/health` before a demo.
 - **Signed visits are read-only twice over:** the service locks the visit `FOR SHARE` and refuses `SIGNED`, and a DB trigger rejects any write to the visit's clinical tables.
 - **Auto-saved records** (vision, Glass Rx) use optimistic locking with a `version` column.
 
-**After deploying Step 3A, load the new masters into Neon once.** This is safe to repeat and doesn't touch users or passwords:
+**After deploying Step 3A or 4A, load the new masters into Neon.** Step 4A adds diagnoses, bed categories, services and rates. This is safe to repeat and doesn't touch users or passwords:
 
 ```bash
 cd server && DATABASE_URL='<neon pooled url>' npm run seed   # no SEED_PASSWORD → masters only
@@ -233,3 +236,11 @@ cd server && DATABASE_URL='<neon pooled url>' npm run seed   # no SEED_PASSWORD 
 | PUT | `/api/visits/:id/vision` · `/api/visits/:id/glass-rx` | OPTOMETRIST. Optimistic locking: send `version` (0 = new); stale → `409 STALE_VERSION` |
 | POST | `/api/visits/:id/iop` | OPTOMETRIST. `{method, reIop, leIop, reCct, leCct}` → corrected IOP + flags |
 | POST | `/api/visits/:id/send-to-doctor` | OPTOMETRIST. OPTOM → DOCTOR once; again → `409 STAGE_CHANGED` |
+| GET | `/api/masters/diagnoses?q=` · `/api/masters/medicines?q=` · `/api/masters/services?q=&type=&orderable=1` | any role. Name/ICD; default medicines first with dose; services with GENERAL rate (paise) |
+| POST / DELETE | `/api/visits/:id/diagnoses[/:did]` | DOCTOR. `{diagnosisId, eye?}`; eye iff eye-related; first = primary |
+| POST / PATCH / DELETE | `/api/visits/:id/medicines[/:mid]` | DOCTOR. POST → `{medicine, clash, salt}`; PATCH `{overrideReason}` (≥ 5 chars); DELETE = replace |
+| POST / DELETE | `/api/visits/:id/orders[/:oid]` | DOCTOR. `{serviceId, eye?}`; non-package investigations |
+| PUT / DELETE | `/api/visits/:id/surgery-advice` | DOCTOR. `{packageServiceId, eye, priority: ROUTINE/URGENT, note?}` |
+| PUT | `/api/visits/:id/review` | DOCTOR. `{n = 1, unit = W}` → review date |
+| POST | `/api/visits/:id/sign` | DOCTOR. Re-checks allergies (`422 ALLERGY_CLASH`), locks, routes to COUNSELOR or BILLING |
+| GET | `/api/visits/:id/rx` | DOCTOR, OPTOMETRIST, COUNSELOR, BILLING. Printable prescription data |

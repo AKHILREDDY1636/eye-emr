@@ -35,9 +35,10 @@ export async function findVisitByPatientAndDate(db, { patientId, visitDate }) {
  * together, but signing (an UPDATE of the visit) waits for them, and they
  * wait for a sign in progress: no write can slip in "during" the sign.
  */
-export async function lockVisitForWrite(db, visitId) {
+export async function lockVisitForWrite(db, visitId, { exclusive = false } = {}) {
   const { rows } = await db.query(
-    `SELECT id, patient_id AS "patientId", status, queue_stage AS "queueStage" FROM visit WHERE id = $1 FOR SHARE`,
+    `SELECT id, patient_id AS "patientId", status, queue_stage AS "queueStage"
+       FROM visit WHERE id = $1 ${exclusive ? 'FOR UPDATE' : 'FOR SHARE'}`,
     [visitId],
   );
   return rows[0] ?? null;
@@ -47,8 +48,11 @@ export async function lockVisitForWrite(db, visitId) {
 export async function findVisitState(db, visitId) {
   const { rows } = await db.query(
     `SELECT v.id, v.patient_id AS "patientId", v.status, v.queue_stage AS "queueStage",
-            v.visit_date AS "visitDate", v.version, v.doctor_id AS "doctorId", d.full_name AS "doctorName"
-       FROM visit v JOIN app_user d ON d.id = v.doctor_id
+            v.visit_date AS "visitDate", v.version, v.doctor_id AS "doctorId", d.full_name AS "doctorName",
+            v.review_date AS "reviewDate", v.signed_at AS "signedAt", s.full_name AS "signedByName"
+       FROM visit v
+       JOIN app_user d ON d.id = v.doctor_id
+       LEFT JOIN app_user s ON s.id = v.signed_by
       WHERE v.id = $1`,
     [visitId],
   );

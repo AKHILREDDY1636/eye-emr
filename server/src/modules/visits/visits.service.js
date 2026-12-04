@@ -23,11 +23,13 @@ export const visitSignedError = () => new AppError(409, 'VISIT_SIGNED', 'Visit i
 
 /**
  * For every clinical write on a visit: inside the caller's transaction, lock
- * the visit FOR SHARE and refuse if it is signed. Returns the visit state.
+ * the visit FOR SHARE (or FOR UPDATE with { exclusive: true }, to serialise
+ * writes that depend on each other, e.g. "first diagnosis is primary") and
+ * refuse if it is signed. Returns the visit state.
  * (The sign-lock trigger repeats this check in the database.)
  */
-export async function assertVisitEditable(tx, visitId) {
-  const visit = await lockVisitForWrite(tx, visitId);
+export async function assertVisitEditable(tx, visitId, { exclusive = false } = {}) {
+  const visit = await lockVisitForWrite(tx, visitId, { exclusive });
   if (!visit) throw new AppError(404, 'VISIT_NOT_FOUND', 'Visit not found');
   if (visit.status === 'SIGNED') throw visitSignedError();
   return visit;

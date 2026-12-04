@@ -29,6 +29,7 @@ export function as(username) {
     get: async (path) => request(app).get(path).set(await auth()),
     post: async (path, body) => request(app).post(path).set(await auth()).send(body),
     put: async (path, body) => request(app).put(path).set(await auth()).send(body),
+    patch: async (path, body) => request(app).patch(path).set(await auth()).send(body),
     delete: async (path) => request(app).delete(path).set(await auth()),
   };
 }

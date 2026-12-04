@@ -7,10 +7,16 @@ import { authorize } from '../../platform/auth/middleware.js';
 import { ROLES } from '../../platform/auth/roles.js';
 import { AppError } from '../../platform/http/errors.js';
 import { db } from '../../platform/db/pool.js';
-import { getSettings, searchComplaints, searchSalts } from './masters.repository.js';
+import { getSettings, searchComplaints, searchDiagnoses, searchMedicines, searchSalts, searchServices } from './masters.repository.js';
 
 const ALL_ROLES = Object.values(ROLES);
 const qSchema = z.object({ q: z.string().trim().max(60).optional().default('') });
+
+const serviceQuery = z.object({
+  q: z.string().trim().max(60).optional().default(''),
+  type: z.enum(['OPD', 'IPD', 'ALL', 'PACKAGE']).optional(),
+  orderable: z.enum(['0', '1', 'true', 'false']).optional().transform((v) => v === '1' || v === 'true'),
+});
 
 const parseQuery = (req) => {
   const r = qSchema.safeParse(req.query);
@@ -27,6 +33,21 @@ export function mastersRouter() {
 
   router.get('/salts', authorize(...ALL_ROLES), async (req, res) => {
     res.json({ salts: await searchSalts(db, parseQuery(req)) });
+  });
+
+  router.get('/diagnoses', authorize(...ALL_ROLES), async (req, res) => {
+    res.json({ diagnoses: await searchDiagnoses(db, parseQuery(req)) });
+  });
+
+  router.get('/medicines', authorize(...ALL_ROLES), async (req, res) => {
+    res.json({ medicines: await searchMedicines(db, parseQuery(req)) });
+  });
+
+  // ?type=OPD|IPD|ALL|PACKAGE filters exactly; ?orderable=1 excludes packages.
+  router.get('/services', authorize(...ALL_ROLES), async (req, res) => {
+    const r = serviceQuery.safeParse(req.query);
+    if (!r.success) throw new AppError(400, 'VALIDATION_ERROR', 'Invalid service search');
+    res.json({ services: await searchServices(db, r.data) });
   });
 
   return router;

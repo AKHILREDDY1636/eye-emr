@@ -89,3 +89,12 @@ export function startDate(today, n, unit) {
   if (!Number.isInteger(n) || n < 0) throw new Error('Duration must be a whole number ≥ 0');
   return addCalendar(today, -n, unit);
 }
+
+/**
+ * Review (follow-up) date: today + n × D/W/M/Y, calendar maths.
+ * Default 1 W, as the brief specifies. n must be a whole number ≥ 1.
+ */
+export function reviewDate(today, n = 1, unit = 'W') {
+  if (!Number.isInteger(n) || n < 1) throw new Error('Review interval must be a whole number ≥ 1');
+  return addCalendar(today, n, unit);
+}

@@ -22,6 +22,7 @@ import { patientsRouter } from './modules/patients/patients.routes.js';
 import { doctorsRouter } from './modules/users/doctors.routes.js';
 import { queueRouter, visitsRouter } from './modules/visits/visits.routes.js';
 import { optometryRouter } from './modules/optometry/optometry.routes.js';
+import { doctorRouter } from './modules/doctor/doctor.routes.js';
 import { patientHistoryRouter } from './modules/patient-history/patient-history.routes.js';
 import { mastersRouter, settingsRouter } from './modules/masters/masters.routes.js';
 
@@ -63,6 +64,7 @@ export function createApp(config) {
   api.use('/doctors', doctorsRouter());
   api.use('/visits', visitsRouter());
   api.use('/visits', optometryRouter());
+  api.use('/visits', doctorRouter());
   api.use('/queue', queueRouter());
   api.use('/masters', mastersRouter());
   api.use('/settings', settingsRouter());
